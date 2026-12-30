@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
                 status = CallPayload.STATUS_CMD_SET_GPS_TRACKING,
                 text = if (isChecked) "on" else "off"
             )
-            sendRemoteCommandToTransmitter(payload)
+            sendRemoteCommandToReceiver(payload)
             Toast.makeText(
                 this,
                 getString(if (isChecked) R.string.toast_gps_tracking_on else R.string.toast_gps_tracking_off),
@@ -305,27 +305,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRequestLocation.setOnClickListener {
-            sendRemoteCommandToTransmitter(CallPayload(status = CallPayload.STATUS_CMD_REQUEST_LOCATION))
+            sendRemoteCommandToReceiver(CallPayload(status = CallPayload.STATUS_CMD_REQUEST_LOCATION))
             Toast.makeText(this, getString(R.string.toast_gps_request_sent), Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun sendRemoteCommandToTransmitter(payload: CallPayload) {
+    private fun sendRemoteCommandToReceiver(payload: CallPayload) {
         val code = SecurePrefs.getPairingCode(this).ifBlank { currentCode() }
         if (!CryptoUtils.isStrongCode(code)) {
             requireStrongCode()
             return
         }
-        val endpoint = CloudConfig.resolve(this)
-        val txIp = ReceiverService.lastTransmitterIp
-        val cmdPort = prefs.getInt("transmitter_cmd_port", 8081)
-        CoroutineScope(Dispatchers.IO).launch {
-            if (!txIp.isNullOrBlank()) {
-                SecureTransport.send(txIp, cmdPort, payload, code, 2500)
-            }
-            CloudMirrorManager.publishOnce(code, payload, endpoint)
-        }
-        AppLogger.i(this, "RemoteCmd", "Sent ${payload.status} (${payload.id})")
+        MessageDispatcher.enqueueAndSchedule(this, payload)
+        AppLogger.i(this, "RemoteCmd", "Queued ${payload.status} (${payload.id}) for Receiver")
     }
 
     private fun loadSavedPreferences() {
