@@ -58,10 +58,12 @@ class ReceiverService : Service() {
     }
 
     private var cloudMirrorManager: CloudMirrorManager? = null
+    private lateinit var discoveryManager: DiscoveryManager
 
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
+        discoveryManager = DiscoveryManager(applicationContext)
         overlayManager = OverlayCallManager(
             context = applicationContext,
             onDismissRequested = {
@@ -86,6 +88,7 @@ class ReceiverService : Service() {
         val action = intent?.action ?: ACTION_START
 
         if (action == ACTION_STOP) {
+            discoveryManager.unregister()
             cloudMirrorManager?.disconnect()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -132,6 +135,7 @@ class ReceiverService : Service() {
             }
             if (!isRunning || serverSocket == null || serverSocket?.isClosed == true) {
                 isRunning = true
+                discoveryManager.registerReceiver(port)
                 startServer(port)
             }
         } catch (e: Exception) {
@@ -508,6 +512,7 @@ class ReceiverService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        discoveryManager.unregister()
         stopRingtoneAndVibrate()
         overlayManager?.dismissOverlay()
         try {

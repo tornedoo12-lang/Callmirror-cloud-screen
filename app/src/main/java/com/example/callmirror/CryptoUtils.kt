@@ -68,10 +68,11 @@ object CryptoUtils {
         return raw.chunked(5).joinToString("-")
     }
 
-    private fun keysFor(code: String): Keys {
+    private fun keysFor(code: String, salt: String = SALT): Keys {
         val clean = normalizeCode(code)
-        return keyCache.getOrPut(clean) {
-            val spec = PBEKeySpec(clean.toCharArray(), SALT.toByteArray(Charsets.UTF_8), ITERATIONS, 512)
+        val cacheKey = "$salt|$clean"
+        return keyCache.getOrPut(cacheKey) {
+            val spec = PBEKeySpec(clean.toCharArray(), salt.toByteArray(Charsets.UTF_8), ITERATIONS, 512)
             val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             val aes = SecretKeySpec(derived.copyOfRange(0, 32), "AES")
             val topicBytes = derived.copyOfRange(32, 48)
@@ -81,6 +82,31 @@ object CryptoUtils {
                 .copyOfRange(0, 16)
                 .joinToString("") { "%02x".format(it) }
             Keys(aes, "cm2_$topic", "cs2_$screen")
+        }
+    }
+
+    /** Generates a 16-byte random hex salt for per-pairing key derivation. */
+    fun generateSalt(): String {
+        val bytes = ByteArray(16).also { secureRandom.nextBytes(it) }
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    /** Creates an HMAC-style key confirmation proof over a nonce so wrong keys are distinguished from offline networks. */
+    fun createHandshake(code: String, nonce: String, salt: String = SALT): String {
+        val keyBytes = keysFor(code, salt).aesKey.encoded
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(keyBytes, "HmacSHA256"))
+        val digest = mac.doFinal("callmirror-handshake:$nonce".toByteArray(Charsets.UTF_8))
+        return Base64.getEncoder().encodeToString(digest)
+    }
+
+    fun verifyHandshake(code: String, nonce: String, proof: String, salt: String = SALT): Boolean {
+        return try {
+            val expected = createHandshake(code, nonce, salt).toByteArray(Charsets.UTF_8)
+            val actual = proof.toByteArray(Charsets.UTF_8)
+            MessageDigest.isEqual(expected, actual)
+        } catch (_: Exception) {
+            false
         }
     }
 

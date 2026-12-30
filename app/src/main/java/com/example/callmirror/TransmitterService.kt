@@ -197,20 +197,6 @@ class TransmitterService : Service() {
     }
 
     private fun handleCallStateChange(stateStr: String, number: String?) {
-        val receiverIpRaw = prefs.getString("receiver_ip", "") ?: ""
-        val receiverPort = prefs.getInt("receiver_port", 8080)
-
-        // Support up to 4 receiver devices (separated by commas, semicolons, or spaces)
-        val targetIps = if (receiverIpRaw.isNotBlank()) {
-            receiverIpRaw.split("[,;\\s]+".toRegex())
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(4) // Max 4 receiver devices
-        } else {
-            emptyList()
-        }
-
         scope.launch {
             val transition = callStateMachine.onStateChanged(stateStr) ?: return@launch
             val payload = if (transition.status == CallPayload.STATUS_RINGING) {

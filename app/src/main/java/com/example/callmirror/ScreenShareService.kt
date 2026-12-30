@@ -98,6 +98,15 @@ class ScreenShareService : Service() {
     private var code = ""
     private var cloudMode = false
 
+    private val screenOffReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                lastJpeg = null
+                AppLogger.i(context, TAG, "Screen turned off; cleared last cached frame")
+            }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -146,6 +155,9 @@ class ScreenShareService : Service() {
             setupCapture(proj, h)
             isCloudMode = cloudMode
             isRunning = true
+            runCatching {
+                registerReceiver(screenOffReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+            }
             h.postDelayed(heartbeat, heartbeatPeriod())
             if (!cloudMode && target != null) startConnectionLoop(target)
         } catch (e: Exception) {
@@ -332,6 +344,7 @@ class ScreenShareService : Service() {
     override fun onDestroy() {
         isRunning = false
         isCloudMode = false
+        runCatching { unregisterReceiver(screenOffReceiver) }
         scope.cancel()
         handler?.removeCallbacksAndMessages(null)
         try { heldImage?.close() } catch (ignored: Exception) {}

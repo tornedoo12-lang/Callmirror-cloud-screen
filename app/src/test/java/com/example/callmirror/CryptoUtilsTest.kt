@@ -92,4 +92,23 @@ class CryptoUtilsTest {
         assertFalse(topic.contains("abcd2", ignoreCase = true))
         assertFalse(screenTopic.contains("abcd2", ignoreCase = true))
     }
+
+    @Test
+    fun generateSalt_returns32HexCharsAndVaries() {
+        val s1 = CryptoUtils.generateSalt()
+        val s2 = CryptoUtils.generateSalt()
+        assertEquals(32, s1.length)
+        assertNotEquals(s1, s2)
+    }
+
+    @Test
+    fun handshake_verifiesMatchingKeyAndRejectsWrongKeyOrSalt() {
+        val salt = CryptoUtils.generateSalt()
+        val nonce = "nonce-12345"
+        val proof = CryptoUtils.createHandshake(validCode, nonce, salt)
+        assertTrue(CryptoUtils.verifyHandshake(validCode, nonce, proof, salt))
+        assertFalse(CryptoUtils.verifyHandshake("WXYZ9-UVWX8-RSTU7-MNOP6", nonce, proof, salt))
+        assertFalse(CryptoUtils.verifyHandshake(validCode, "other-nonce", proof, salt))
+        assertFalse(CryptoUtils.verifyHandshake(validCode, nonce, proof, CryptoUtils.generateSalt()))
+    }
 }
