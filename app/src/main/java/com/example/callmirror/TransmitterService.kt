@@ -50,6 +50,7 @@ class TransmitterService : Service() {
     }
 
     private var cloudMirrorManager: CloudMirrorManager? = null
+    private val callStateMachine = CallStateMachine()
 
     override fun onCreate() {
         super.onCreate()
@@ -211,8 +212,9 @@ class TransmitterService : Service() {
         }
 
         scope.launch {
-            when (stateStr) {
-                "RINGING", TelephonyManager.EXTRA_STATE_RINGING -> {
+            val transition = callStateMachine.onStateChanged(stateStr) ?: return@launch
+            when (transition.status) {
+                CallPayload.STATUS_RINGING -> {
                     var callerName: String? = null
                     val callerNumber = number
 
@@ -223,9 +225,10 @@ class TransmitterService : Service() {
                     val payload = CallPayload(
                         status = CallPayload.STATUS_RINGING,
                         number = callerNumber ?: "Unknown",
-                        name = callerName ?: callerNumber ?: "Unknown Caller"
+                        name = callerName ?: callerNumber ?: "Unknown Caller",
+                        callId = transition.callId
                     )
-                    
+
                     // Dispatch concurrently to all target devices on local network
                     targetIps.forEach { ip ->
                         launch {
@@ -235,11 +238,12 @@ class TransmitterService : Service() {
 
                     // Always dispatch to Cloud Relay if configured (even without local receiver IP)
                     cloudMirrorManager?.sendPayload(payload)
-                    Log.d(TAG, "Dispatched RINGING payload to cloud and ${targetIps.size} local devices")
+                    Log.d(TAG, "Dispatched RINGING payload (${transition.callId}) to cloud and ${targetIps.size} local devices")
                 }
-                "OFFHOOK", "IDLE", TelephonyManager.EXTRA_STATE_OFFHOOK, TelephonyManager.EXTRA_STATE_IDLE -> {
+                else -> {
                     val payload = CallPayload(
-                        status = CallPayload.STATUS_ENDED
+                        status = transition.status,
+                        callId = transition.callId
                     )
                     targetIps.forEach { ip ->
                         launch {

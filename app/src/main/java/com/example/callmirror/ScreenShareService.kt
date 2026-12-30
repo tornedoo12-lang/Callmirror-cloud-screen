@@ -344,6 +344,7 @@ class ScreenShareService : Service() {
         virtualDisplay = null
         imageReader = null
         projection = null
+        lastJpeg = null
         super.onDestroy()
     }
 }

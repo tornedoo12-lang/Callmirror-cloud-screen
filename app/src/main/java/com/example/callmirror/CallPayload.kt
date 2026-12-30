@@ -3,12 +3,13 @@ package com.example.callmirror
 import org.json.JSONObject
 
 data class CallPayload(
-    val status: String, // "ringing", "ended", "ping", "reject", "notification"
+    val status: String, // "ringing", "answered", "ended", "missed", "ping", "reject", "notification"
     val number: String? = null,
     val name: String? = null,
     val appName: String? = null,
     val title: String? = null,
     val text: String? = null,
+    val callId: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     fun toJson(): String {
@@ -19,13 +20,16 @@ data class CallPayload(
         if (appName != null) json.put("appName", appName)
         if (title != null) json.put("title", title)
         if (text != null) json.put("text", text)
+        if (callId != null) json.put("callId", callId)
         json.put("timestamp", timestamp)
         return json.toString()
     }
 
     companion object {
         const val STATUS_RINGING = "ringing"
+        const val STATUS_ANSWERED = "answered"
         const val STATUS_ENDED = "ended"
+        const val STATUS_MISSED = "missed"
         const val STATUS_PING = "ping"
         const val STATUS_REJECT = "reject"
         const val STATUS_NOTIFICATION = "notification"
@@ -40,6 +44,7 @@ data class CallPayload(
                     appName = if (json.has("appName")) json.getString("appName") else null,
                     title = if (json.has("title")) json.getString("title") else null,
                     text = if (json.has("text")) json.getString("text") else null,
+                    callId = if (json.has("callId")) json.getString("callId") else null,
                     timestamp = json.optLong("timestamp", System.currentTimeMillis())
                 )
             } catch (e: Exception) {

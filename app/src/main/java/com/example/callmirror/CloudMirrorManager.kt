@@ -35,6 +35,20 @@ class CloudMirrorManager(
     private var currentPairingCode: String? = null
     private var shouldKeepConnected = false
     private val scope = CoroutineScope(Dispatchers.IO)
+    private var lastEventTimeSec: Long = 0L
+    private val seenMessageIds = object : LinkedHashMap<String, Boolean>(256, 0.75f, false) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 512
+    }
+
+    private fun isDuplicateId(id: String): Boolean {
+        if (id.isEmpty()) return false
+        return synchronized(seenMessageIds) {
+            if (seenMessageIds.containsKey(id)) true else {
+                seenMessageIds[id] = true
+                false
+            }
+        }
+    }
 
     companion object {
         private const val TAG = "CloudMirrorManager"
@@ -79,7 +93,8 @@ class CloudMirrorManager(
         shouldKeepConnected = true
 
         val topic = CryptoUtils.topicFor(pairingCode)
-        val request = Request.Builder().url("$NTFY_WS_BASE/$topic/ws").build()
+        val sinceParam = if (lastEventTimeSec > 0L) lastEventTimeSec.toString() else "12h"
+        val request = Request.Builder().url("$NTFY_WS_BASE/$topic/ws?since=$sinceParam").build()
 
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -91,6 +106,10 @@ class CloudMirrorManager(
                 try {
                     val json = org.json.JSONObject(text)
                     if (json.optString("event") != "message") return
+                    val msgId = json.optString("id", "")
+                    if (isDuplicateId(msgId)) return
+                    val eventTime = json.optLong("time", 0L)
+                    if (eventTime > lastEventTimeSec) lastEventTimeSec = eventTime
                     val code = currentPairingCode ?: return
                     // Only authenticated + encrypted messages are accepted.
                     val plain = CryptoUtils.decrypt(json.optString("message"), code) ?: return

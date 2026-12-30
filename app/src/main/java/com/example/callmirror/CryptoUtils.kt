@@ -1,9 +1,9 @@
 package com.example.callmirror
 
-import android.util.Base64
 import android.util.Log
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -31,6 +31,7 @@ object CryptoUtils {
     private const val IV_LEN = 12
     private const val MAX_AGE_MS = 10 * 60 * 1000L
     const val MIN_CODE_LENGTH = 12
+    private const val MIN_DISTINCT_CHARS = 4
 
     private class Keys(val aesKey: SecretKeySpec, val topic: String, val screenTopic: String)
 
@@ -49,11 +50,16 @@ object CryptoUtils {
         }
     }
 
+    internal fun clearReplayCacheForTesting() = synchronized(seenIvs) { seenIvs.clear() }
+
     /** Normalizes user input so both phones always derive the same key. */
     fun normalizeCode(code: String): String =
         code.trim().filter { it.isLetterOrDigit() }.lowercase()
 
-    fun isStrongCode(code: String): Boolean = normalizeCode(code).length >= MIN_CODE_LENGTH
+    fun isStrongCode(code: String): Boolean {
+        val clean = normalizeCode(code)
+        return clean.length >= MIN_CODE_LENGTH && clean.toSet().size >= MIN_DISTINCT_CHARS
+    }
 
     /** 20 random characters (~100 bits), formatted XXXXX-XXXXX-XXXXX-XXXXX. */
     fun generateStrongCode(): String {
@@ -93,7 +99,7 @@ object CryptoUtils {
             cipher.init(Cipher.ENCRYPT_MODE, keys.aesKey, GCMParameterSpec(128, iv))
             cipher.updateAAD(AAD)
             val ct = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-            PREFIX + Base64.encodeToString(iv + ct, Base64.NO_WRAP)
+            PREFIX + Base64.getEncoder().encodeToString(iv + ct)
         } catch (e: Exception) {
             Log.e(TAG, "Encryption failed")
             null
@@ -133,10 +139,10 @@ object CryptoUtils {
     fun decrypt(message: String, code: String): String? {
         if (!message.startsWith(PREFIX)) return null // reject unencrypted messages
         return try {
-            val data = Base64.decode(message.substring(PREFIX.length), Base64.NO_WRAP)
+            val data = Base64.getDecoder().decode(message.substring(PREFIX.length))
             if (data.size <= IV_LEN + 16) return null
             val iv = data.copyOfRange(0, IV_LEN)
-            val ivKey = Base64.encodeToString(iv, Base64.NO_WRAP)
+            val ivKey = Base64.getEncoder().encodeToString(iv)
 
             val keys = keysFor(code)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
