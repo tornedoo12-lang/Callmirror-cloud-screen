@@ -144,4 +144,30 @@
     <string name="mdns_found_title">Discovered Receiver</string>
     <string name="mdns_applied">Filled %1$s:%2$d</string>
     <string name="mdns_none">No receiver discovered yet (enter IP manually or ensure Receiver is running).</string>
+
+    <string name="btn_reject_remote">✕ Reject Call</string>
+    <string name="btn_dismiss_alert">Silence</string>
+    <string name="call_badge_incoming">📡 INCOMING CALL</string>
+    <string name="call_ringing_subtitle">Transmitter device is currently ringing</string>
+
+    <string name="archive_title">📂 Archive</string>
+    <string name="archive_clear_all">Clear all</string>
+    <string name="archive_filter_all">All</string>
+    <string name="archive_filter_calls">📞 Calls</string>
+    <string name="archive_filter_notifs">💬 Notifications</string>
+    <string name="archive_hint">Long-press an item to delete it. Data stays encrypted on this phone.</string>
+    <string name="archive_empty">No archived items yet</string>
+
+    <string name="screen_waiting_hint">Waiting for the other phone to share its screen…\n(Wi-Fi: live • Cloud: snapshot every ~15 seconds)</string>
+    <string name="screen_save_shot">📸 Save screenshot</string>
+
+    <string name="btn_advanced_settings">⚙️ Cloud Server &amp; Filter Settings</string>
+    <string name="settings_title">Cloud Server &amp; Notification Filter</string>
+    <string name="settings_ntfy_url_hint">Custom ntfy HTTPS URL (blank = ntfy.sh)</string>
+    <string name="settings_ntfy_token_hint">Bearer token (optional, encrypted)</string>
+    <string name="settings_quiet_hours">Enable Quiet Hours (23:00–07:00)</string>
+    <string name="settings_blocklist_hint">Blocked packages (comma-separated)</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="settings_invalid_url">Custom URL must start with https://</string>
+    <string name="btn_save">Save</string>
 </resources>

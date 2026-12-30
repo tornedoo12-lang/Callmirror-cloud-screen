@@ -63,18 +63,24 @@ class CloudMirrorManager(
             .build()
 
         /** Encrypts and publishes one message (blocking; call from a background thread). */
-        fun publishOnce(pairingCode: String, payload: CallPayload): Boolean {
+        fun publishOnce(
+            pairingCode: String,
+            payload: CallPayload,
+            endpoint: CloudConfig.Endpoint = CloudConfig.Endpoint(
+                CloudConfig.DEFAULT_HTTP_BASE, CloudConfig.DEFAULT_WS_BASE, "ntfy.sh", null
+            )
+        ): Boolean {
             if (!CryptoUtils.isStrongCode(pairingCode)) {
                 Log.w(TAG, "Not sending to cloud: pairing code missing or too short")
                 return false
             }
             val secure = CryptoUtils.encrypt(payload.toJson(), pairingCode) ?: return false
             return try {
-                val request = Request.Builder()
-                    .url("$NTFY_HTTP_BASE/${CryptoUtils.topicFor(pairingCode)}")
+                val reqBuilder = Request.Builder()
+                    .url("${endpoint.httpBase}/${CryptoUtils.topicFor(pairingCode)}")
                     .post(secure.toRequestBody("text/plain; charset=utf-8".toMediaType()))
-                    .build()
-                postClient.newCall(request).execute().use { it.isSuccessful }
+                endpoint.bearerToken?.let { reqBuilder.header("Authorization", "Bearer $it") }
+                postClient.newCall(reqBuilder.build()).execute().use { it.isSuccessful }
             } catch (e: Exception) {
                 Log.e(TAG, "Cloud publish error")
                 false
@@ -92,11 +98,13 @@ class CloudMirrorManager(
         disconnect()
         shouldKeepConnected = true
 
+        val endpoint = CloudConfig.resolve(context)
         val topic = CryptoUtils.topicFor(pairingCode)
         val sinceParam = if (lastEventTimeSec > 0L) lastEventTimeSec.toString() else "12h"
-        val request = Request.Builder().url("$NTFY_WS_BASE/$topic/ws?since=$sinceParam").build()
+        val reqBuilder = Request.Builder().url("${endpoint.wsBase}/$topic/ws?since=$sinceParam")
+        endpoint.bearerToken?.let { reqBuilder.header("Authorization", "Bearer $it") }
 
-        webSocket = client.newWebSocket(request, object : WebSocketListener() {
+        webSocket = client.newWebSocket(reqBuilder.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 isConnected = true
                 reconnectAttempt = 0

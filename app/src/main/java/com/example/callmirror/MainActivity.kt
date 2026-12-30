@@ -264,6 +264,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnDiscoverReceivers.setOnClickListener {
             startMdnsDiscovery()
         }
+
+        binding.btnAdvancedSettings.setOnClickListener {
+            showAdvancedSettingsDialog()
+        }
     }
 
     private fun loadSavedPreferences() {
@@ -764,6 +768,60 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, getString(R.string.mdns_none), Toast.LENGTH_LONG).show()
             }
         }, 6_000L)
+    }
+
+    private fun showAdvancedSettingsDialog() {
+        val current = CloudConfig.resolve(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 12)
+        }
+        val etUrl = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_ntfy_url_hint)
+            setText(if (current.httpBase == CloudConfig.DEFAULT_HTTP_BASE) "" else current.httpBase)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val etToken = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_ntfy_token_hint)
+            setText(current.bearerToken ?: "")
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val swQuiet = android.widget.CheckBox(this).apply {
+            text = getString(R.string.settings_quiet_hours)
+            isChecked = prefs.getBoolean("notif_quiet_enabled", false)
+        }
+        val existingBlock = prefs.getStringSet("notif_blocklist", emptySet()) ?: emptySet()
+        val etBlock = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_blocklist_hint)
+            setText(existingBlock.joinToString(", "))
+        }
+        container.addView(etUrl)
+        container.addView(etToken)
+        container.addView(swQuiet)
+        container.addView(etBlock)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_title)
+            .setView(container)
+            .setPositiveButton(R.string.btn_save) { _, _ ->
+                if (!CloudConfig.saveCustomServer(this, etUrl.text.toString(), etToken.text.toString())) {
+                    Toast.makeText(this, getString(R.string.settings_invalid_url), Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val blocked = etBlock.text.toString()
+                    .split("[,;\\s]+".toRegex())
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+                prefs.edit()
+                    .putBoolean("notif_quiet_enabled", swQuiet.isChecked)
+                    .putStringSet("notif_blocklist", blocked)
+                    .apply()
+                AppLogger.i(this, "Settings", "Updated cloud server and notification filter settings")
+                Toast.makeText(this, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
     }
 
     override fun onDestroy() {

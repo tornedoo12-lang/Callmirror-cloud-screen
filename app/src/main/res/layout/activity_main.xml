@@ -589,6 +589,17 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 
+        <!-- Cloud Server & Notification Filter Settings Button -->
+        <Button
+            android:id="@+id/btnAdvancedSettings"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_advanced_settings"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
         <TextView
             android:id="@+id/tvBottomNetworkHint"
             android:layout_width="match_parent"

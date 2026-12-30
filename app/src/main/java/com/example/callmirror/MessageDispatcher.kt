@@ -85,7 +85,8 @@ object MessageDispatcher {
                 async { SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000) }
             }
             val cloudDeferred = if (cloudEnabled) {
-                async { CloudMirrorManager.publishOnce(pairingCode, payload) }
+                val endpoint = CloudConfig.resolve(context)
+                async { CloudMirrorManager.publishOnce(pairingCode, payload, endpoint) }
             } else null
 
             val localOk = localDeferreds.any { it.await() }

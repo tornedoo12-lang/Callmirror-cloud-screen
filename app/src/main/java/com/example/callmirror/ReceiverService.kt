@@ -447,6 +447,7 @@ class ReceiverService : Service() {
         val fullScreenIntent = Intent(this, CallAlertActivity::class.java).apply {
             putExtra(CallAlertActivity.EXTRA_CALLER_NAME, name)
             putExtra(CallAlertActivity.EXTRA_CALLER_NUMBER, number)
+            putExtra(CallAlertActivity.EXTRA_CALL_ID, currentCallId)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(

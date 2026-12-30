@@ -15,7 +15,7 @@
         android:background="@drawable/bg_badge"
         android:paddingHorizontal="16dp"
         android:paddingVertical="8dp"
-        android:text="📡 INCOMING CALL VIA HOTSPOT"
+        android:text="@string/call_badge_incoming"
         android:textColor="@color/purple_500"
         android:textSize="14sp"
         android:textStyle="bold" />
@@ -37,7 +37,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
         android:gravity="center"
-        android:text="John Doe"
+        android:text="—"
         android:textColor="@color/text_primary"
         android:textSize="28sp"
         android:textStyle="bold" />
@@ -49,7 +49,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:text="+1 (555) 123-4567"
+        android:text="—"
         android:textColor="@color/text_secondary"
         android:textSize="18sp" />
 
@@ -57,7 +57,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Transmitter device is currently ringing"
+        android:text="@string/call_ringing_subtitle"
         android:textColor="@color/accent_amber"
         android:textSize="14sp" />
 
@@ -73,16 +73,31 @@
         android:gravity="center"
         android:orientation="horizontal">
 
+        <Button
+            android:id="@+id/btnRejectCall"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:backgroundTint="@color/accent_red"
+            android:text="@string/btn_reject_remote"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
         <!-- Silence / Dismiss Alert -->
         <Button
             android:id="@+id/btnDismissCall"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="56dp"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
             android:backgroundTint="@color/card_border"
-            android:text="✕ Dismiss Alert / Silence"
+            android:text="@string/btn_dismiss_alert"
             android:textAllCaps="false"
             android:textColor="@color/white"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
 

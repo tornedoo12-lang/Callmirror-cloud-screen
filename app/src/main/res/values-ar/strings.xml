@@ -144,4 +144,30 @@
     <string name="mdns_found_title">تم اكتشاف جهاز استقبال</string>
     <string name="mdns_applied">تم تعبئة %1$s:%2$d</string>
     <string name="mdns_none">لم يُكتشف جهاز بعد (تأكد من تشغيل الاستقبال أو أدخل IP يدويًا).</string>
+
+    <string name="btn_reject_remote">✕ رفض المكالمة</string>
+    <string name="btn_dismiss_alert">إسكات</string>
+    <string name="call_badge_incoming">📡 مكالمة واردة</string>
+    <string name="call_ringing_subtitle">هاتف الإرسال يرن الآن</string>
+
+    <string name="archive_title">📂 الأرشيف</string>
+    <string name="archive_clear_all">مسح الكل</string>
+    <string name="archive_filter_all">الكل</string>
+    <string name="archive_filter_calls">📞 المكالمات</string>
+    <string name="archive_filter_notifs">💬 الإشعارات</string>
+    <string name="archive_hint">اضغط مطولًا لحذف أي عنصر. البيانات تبقى مشفّرة على هذا الهاتف فقط.</string>
+    <string name="archive_empty">لا توجد عناصر مؤرشفة بعد</string>
+
+    <string name="screen_waiting_hint">بانتظار الهاتف الآخر لمشاركة شاشته…\n(واي فاي: مباشر • سحابي: لقطة كل ~15 ثانية)</string>
+    <string name="screen_save_shot">📸 حفظ لقطة شاشة</string>
+
+    <string name="btn_advanced_settings">⚙️ إعدادات السحابة وفلترة الإشعارات</string>
+    <string name="settings_title">سيرفر السحابة وفلترة الإشعارات</string>
+    <string name="settings_ntfy_url_hint">رابط سيرفر ntfy خاص HTTPS (فارغ = ntfy.sh)</string>
+    <string name="settings_ntfy_token_hint">توكن Bearer (اختياري، مشفّر)</string>
+    <string name="settings_quiet_hours">تفعيل ساعات الهدوء (23:00–07:00)</string>
+    <string name="settings_blocklist_hint">حزم تطبيقات محظورة (مفصولة بفاصلة)</string>
+    <string name="settings_saved">تم حفظ الإعدادات</string>
+    <string name="settings_invalid_url">يجب أن يبدأ الرابط المخصص بـ https://</string>
+    <string name="btn_save">حفظ</string>
 </resources>
