@@ -87,7 +87,7 @@ class AppNotificationListener : NotificationListenerService() {
         // Fallback dispatch if service was not in memory
         val receiverIpRaw = prefs.getString("receiver_ip", "") ?: ""
         val receiverPort = prefs.getInt("receiver_port", 8080)
-        val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
+        val pairingCode = SecurePrefs.getPairingCode(this)
 
         scope.launch {
             if (receiverIpRaw.isNotBlank()) {

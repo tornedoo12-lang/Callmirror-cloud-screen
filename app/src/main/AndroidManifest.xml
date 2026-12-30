@@ -49,6 +49,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".LogActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ScreenViewActivity"
             android:exported="false" />
 

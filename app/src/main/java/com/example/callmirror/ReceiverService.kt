@@ -100,7 +100,7 @@ class ReceiverService : Service() {
         val isRemoteMode = prefs.getInt("app_mode", 0) == 2
         val enableReceiverCloud = prefs.getBoolean("enable_receiver_cloud", false)
         val receiverCloudCode = prefs.getString("receiver_cloud_code", "") ?: ""
-        val cloudPairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
+        val cloudPairingCode = SecurePrefs.getPairingCode(this)
         
         val activePairingCode = if (isRemoteMode) cloudPairingCode else (if (enableReceiverCloud) receiverCloudCode else "")
 
@@ -176,7 +176,7 @@ class ReceiverService : Service() {
     private fun handleClient(socket: Socket) {
         try {
             val localCode = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
-                ?: prefs.getString("cloud_pairing_code", "") ?: ""
+                ?: SecurePrefs.getPairingCode(this)
             // Only encrypted + authenticated messages are accepted; everything else is dropped.
             val payload = SecureTransport.receive(socket, localCode)
             if (payload != null) {
@@ -199,6 +199,7 @@ class ReceiverService : Service() {
         when (payload.status) {
             CallPayload.STATUS_RINGING -> {
                 Log.d(TAG, "Incoming call alert triggered")
+                AppLogger.i(this, TAG, "Received RINGING (${payload.callId ?: "legacy"})")
                 saveToArchive(ArchiveDb.TYPE_CALL, null, payload.name, null, payload.number)
 
                 // Play system ringtone loudly via STREAM_MUSIC or STREAM_RING
@@ -217,12 +218,24 @@ class ReceiverService : Service() {
 
                 showHeadsUpNotification(payload.name, payload.number)
             }
+            CallPayload.STATUS_ANSWERED -> {
+                Log.d(TAG, "Call answered on transmitter")
+                AppLogger.i(this, TAG, "Received ANSWERED (${payload.callId ?: "legacy"})")
+                dismissCurrentAlert()
+            }
+            CallPayload.STATUS_MISSED -> {
+                Log.d(TAG, "Call missed")
+                AppLogger.i(this, TAG, "Received MISSED (${payload.callId ?: "legacy"})")
+                dismissCurrentAlert()
+            }
             CallPayload.STATUS_ENDED -> {
                 Log.d(TAG, "Call ended or dismissed")
+                AppLogger.i(this, TAG, "Received ENDED (${payload.callId ?: "legacy"})")
                 dismissCurrentAlert()
             }
             CallPayload.STATUS_NOTIFICATION -> {
                 Log.d(TAG, "Received mirrored app notification")
+                AppLogger.i(this, TAG, "Received NOTIFICATION from ${payload.appName ?: "app"}")
                 showMirroredNotification(payload.appName, payload.title, payload.text)
             }
         }
@@ -415,19 +428,25 @@ class ReceiverService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val alertNotification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        val builder = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(name ?: "Incoming Call (Hotspot)")
             .setContentText(number ?: "Incoming Voice Call")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setFullScreenIntent(fullScreenPendingIntent, true)
             .setAutoCancel(true)
             .addAction(android.R.drawable.ic_lock_silent_mode, "Silence", dismissPendingIntent)
-            .build()
 
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager?.notify(ALERT_NOTIFICATION_ID, alertNotification)
+        val canUseFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            (notificationManager?.canUseFullScreenIntent() == true)
+        if (canUseFullScreen) {
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        } else {
+            AppLogger.w(this, TAG, "Full-screen intent permission denied on Android 14+; using high-priority notification")
+        }
+
+        notificationManager?.notify(ALERT_NOTIFICATION_ID, builder.build())
     }
 
     private fun createNotificationChannels() {

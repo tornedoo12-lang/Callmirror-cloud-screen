@@ -79,7 +79,7 @@ class ScreenViewActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         code = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
-            ?: prefs.getString("cloud_pairing_code", "") ?: ""
+            ?: SecurePrefs.getPairingCode(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

@@ -163,6 +163,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, ArchiveActivity::class.java))
         }
 
+        binding.btnOpenLog.setOnClickListener {
+            startActivity(Intent(this, LogActivity::class.java))
+        }
+
         binding.switchArchive.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("enable_archive", isChecked).apply()
         }
@@ -228,9 +232,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSavedPreferences() {
         val detectedClientIp = NetworkUtils.getConnectedHotspotClientIp()
-        val savedIp = prefs.getString(PREFS_KEY_RECEIVER_IP, null) ?: detectedClientIp ?: "10.48.54.3"
+        val savedIp = prefs.getString(PREFS_KEY_RECEIVER_IP, null) ?: detectedClientIp ?: ""
         val savedPort = prefs.getInt(PREFS_KEY_RECEIVER_PORT, 8080)
-        
+
         // Split saved IP string across the 4 fields
         val ipList = savedIp.split("[,;\\s]+".toRegex()).filter { it.isNotBlank() }
         binding.etIpAddress1.setText(ipList.getOrNull(0) ?: savedIp)
@@ -240,7 +244,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.etPort.setText(savedPort.toString())
 
-        val savedCode = prefs.getString(PREFS_KEY_PAIRING_CODE, "")
+        val savedCode = SecurePrefs.getPairingCode(this)
         binding.etPairingCode.setText(savedCode)
 
         val enableCloudTransmit = prefs.getBoolean("enable_cloud_transmit", true)
@@ -283,7 +287,7 @@ class MainActivity : AppCompatActivity() {
         val recCloudCode = binding.etReceiverCloudCode.text.toString().trim().uppercase()
 
         val editor = prefs.edit()
-        editor.putString(PREFS_KEY_PAIRING_CODE, code)
+        SecurePrefs.setPairingCode(this, code)
         editor.putString("receiver_cloud_code", recCloudCode.ifBlank { code })
         editor.putBoolean("enable_cloud_transmit", binding.switchEnableCloudTransmit.isChecked)
         editor.putBoolean("enable_receiver_cloud", binding.switchEnableCloudReceive.isChecked)
@@ -508,6 +512,19 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                Toast.makeText(this, getString(R.string.fullscreen_intent_prompt), Toast.LENGTH_LONG).show()
+                AppLogger.w(this, "Perms", "Full-screen intent permission not granted on Android 14+")
+                val fsiIntent = Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:$packageName")
+                )
+                runCatching { startActivity(fsiIntent) }
+            }
+        }
+
         val intent = Intent(this, ReceiverService::class.java).apply {
             action = ReceiverService.ACTION_START
         }
@@ -544,10 +561,12 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Testing: ${destinations.joinToString(" + ")}...", Toast.LENGTH_SHORT).show()
 
         CoroutineScope(Dispatchers.IO).launch {
+            val testCallId = "test-${System.currentTimeMillis() % 100000}"
             val payload = CallPayload(
                 status = CallPayload.STATUS_RINGING,
                 number = "+1 (555) 019-2834",
-                name = "CallMirror Test Call"
+                name = "CallMirror Test Call",
+                callId = testCallId
             )
 
             var anySuccess = false
@@ -566,9 +585,20 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            if (anySuccess) {
+                AppLogger.i(this@MainActivity, "Test", "Test ringing signal sent ($testCallId)")
+                kotlinx.coroutines.delay(10_000L)
+                val endPayload = CallPayload(status = CallPayload.STATUS_ENDED, callId = testCallId)
+                if (isCloudEnabled) CloudMirrorManager.publishOnce(pairingCode, endPayload)
+                targetIps.forEach { ip -> SecureTransport.send(ip, port, endPayload, pairingCode) }
+                AppLogger.i(this@MainActivity, "Test", "Test call auto-ended ($testCallId)")
+            } else {
+                AppLogger.w(this@MainActivity, "Test", "Test signal failed: $lastError")
+            }
+
             runOnUiThread {
                 if (anySuccess) {
-                    Toast.makeText(this@MainActivity, "Encrypted test signal sent 🚀", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.test_signal_sent), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this@MainActivity, "Failed: $lastError", Toast.LENGTH_LONG).show()
                 }

@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">CallMirror</string>
+    <string name="status_stopped">الخدمة متوقفة</string>
+    <string name="status_active">الخدمة نشطة وجاهزة</string>
+    <string name="status_listening">بانتظار المكالمات…</string>
+    <string name="status_incoming">تنبيه مكالمة واردة</string>
+
+    <string name="open_log">🧾 عرض سجل التشغيل (Log)</string>
+    <string name="log_title">سجل التشغيل (Log)</string>
+    <string name="log_subtitle">لا يتم تسجيل كود الاقتران أو أرقام المتصلين أو نصوص الإشعارات أبدًا.</string>
+    <string name="log_refresh">تحديث</string>
+    <string name="log_copy">نسخ</string>
+    <string name="log_clear">مسح</string>
+    <string name="log_empty">لا توجد أحداث مسجلة بعد.</string>
+    <string name="log_copied">تم نسخ السجل</string>
+    <string name="log_cleared">تم مسح السجل</string>
+
+    <string name="call_answered">تم الرد على المكالمة في هاتف الإرسال</string>
+    <string name="call_missed">مكالمة فائتة</string>
+    <string name="test_signal_sent">تم إرسال إشارة الاختبار المشفرة 🚀 (تنتهي تلقائيًا خلال 10 ثوانٍ)</string>
+    <string name="fullscreen_intent_prompt">يرجى السماح بإشعارات ملء الشاشة لعرض نافذة الرنين الكاملة</string>
+    <string name="ip_placeholder_hint">أدخل IP المستقبل (اختياري عند استخدام السحابة)</string>
+    <string name="open_archive">📂 فتح الأرشيف</string>
+</resources>

@@ -4,4 +4,21 @@
     <string name="status_active">Service Active &amp; Ready</string>
     <string name="status_listening">Listening for Calls…</string>
     <string name="status_incoming">Incoming Call Alert</string>
+
+    <string name="open_log">🧾 View Diagnostic Log</string>
+    <string name="log_title">Diagnostic Log</string>
+    <string name="log_subtitle">Pairing codes, phone numbers, and notification contents are never logged.</string>
+    <string name="log_refresh">Refresh</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_empty">No log entries yet.</string>
+    <string name="log_copied">Log copied to clipboard</string>
+    <string name="log_cleared">Log cleared</string>
+
+    <string name="call_answered">Call answered on transmitter</string>
+    <string name="call_missed">Missed call</string>
+    <string name="test_signal_sent">Encrypted test signal sent 🚀 (auto-ends in 10s)</string>
+    <string name="fullscreen_intent_prompt">Allow Full-screen notifications for incoming call alerts</string>
+    <string name="ip_placeholder_hint">Enter receiver IP (optional if using Cloud)</string>
+    <string name="open_archive">📂 Open Archive</string>
 </resources>

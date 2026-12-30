@@ -41,7 +41,7 @@ class CallStateReceiver : BroadcastReceiver() {
                 val isTransmitterMode = currentMode == 0 || (currentMode == 2 && prefs.getInt("cloud_role", 0) == 0)
                 val receiverIp = prefs.getString("receiver_ip", "") ?: ""
                 val receiverPort = prefs.getInt("receiver_port", 8080)
-                val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
+                val pairingCode = SecurePrefs.getPairingCode(context)
                 val cloudEnabled = prefs.getBoolean("enable_cloud_transmit", true)
 
                 if (isTransmitterMode && (receiverIp.isNotBlank() || pairingCode.isNotBlank())) {

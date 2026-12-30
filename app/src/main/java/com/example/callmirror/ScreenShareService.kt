@@ -111,7 +111,7 @@ class ScreenShareService : Service() {
         }
 
         val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
-        code = prefs.getString("cloud_pairing_code", "") ?: ""
+        code = SecurePrefs.getPairingCode(this)
         cloudMode = intent?.getStringExtra(EXTRA_MODE) == MODE_CLOUD
         val target = intent?.getStringExtra(EXTRA_TARGET)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED

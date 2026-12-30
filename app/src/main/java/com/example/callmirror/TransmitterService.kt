@@ -59,7 +59,7 @@ class TransmitterService : Service() {
         createNotificationChannel()
 
         val isRemoteMode = prefs.getInt("app_mode", 0) == 2 // MODE_REMOTE
-        val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
+        val pairingCode = SecurePrefs.getPairingCode(this)
 
         if (isRemoteMode && pairingCode.isNotBlank()) {
             cloudMirrorManager = CloudMirrorManager(
@@ -109,7 +109,7 @@ class TransmitterService : Service() {
             startCommandListener()
 
             val enableCloudTransmit = prefs.getBoolean("enable_cloud_transmit", true)
-            val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
+            val pairingCode = SecurePrefs.getPairingCode(this)
             if (enableCloudTransmit && pairingCode.isNotBlank() && cloudMirrorManager == null) {
                 Log.d(TAG, "Starting CloudMirrorManager for Transmitter")
                 cloudMirrorManager = CloudMirrorManager(
@@ -160,7 +160,7 @@ class TransmitterService : Service() {
 
     private fun handleCommandClient(socket: Socket) {
         try {
-            val code = prefs.getString("cloud_pairing_code", "") ?: ""
+            val code = SecurePrefs.getPairingCode(this)
             val payload = SecureTransport.receive(socket, code)
             if (payload?.status == CallPayload.STATUS_REJECT) {
                 rejectIncomingCall()
@@ -259,7 +259,7 @@ class TransmitterService : Service() {
     }
 
     private fun sendPayload(ip: String, port: Int, payload: CallPayload) {
-        val code = prefs.getString("cloud_pairing_code", "") ?: ""
+        val code = SecurePrefs.getPairingCode(this)
         SecureTransport.send(ip, port, payload, code)
     }
 
