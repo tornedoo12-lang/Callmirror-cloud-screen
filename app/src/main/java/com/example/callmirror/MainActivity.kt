@@ -260,6 +260,10 @@ class MainActivity : AppCompatActivity() {
             if (granted) launchQrScanner()
             else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
+
+        binding.btnDiscoverReceivers.setOnClickListener {
+            startMdnsDiscovery()
+        }
     }
 
     private fun loadSavedPreferences() {
@@ -464,20 +468,24 @@ class MainActivity : AppCompatActivity() {
 
         if (currentMode == MODE_TRANSMITTER) {
             if (TransmitterService.isRunning) {
+                prefs.edit().putBoolean("service_auto_start", false).apply()
                 val intent = Intent(this, TransmitterService::class.java).apply {
                     action = TransmitterService.ACTION_STOP
                 }
                 startService(intent)
             } else {
+                prefs.edit().putBoolean("service_auto_start", true).apply()
                 checkAndRequestTransmitterPermissions()
             }
         } else {
             if (ReceiverService.isRunning) {
+                prefs.edit().putBoolean("service_auto_start", false).apply()
                 val intent = Intent(this, ReceiverService::class.java).apply {
                     action = ReceiverService.ACTION_STOP
                 }
                 startService(intent)
             } else {
+                prefs.edit().putBoolean("service_auto_start", true).apply()
                 checkAndRequestReceiverPermissions()
             }
         }
@@ -724,5 +732,42 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private var discoveryManager: DiscoveryManager? = null
+
+    private fun startMdnsDiscovery() {
+        val dm = discoveryManager ?: DiscoveryManager(applicationContext).also { discoveryManager = it }
+        Toast.makeText(this, getString(R.string.mdns_searching), Toast.LENGTH_SHORT).show()
+        var found = false
+        dm.discoverReceivers { host, port, name ->
+            if (found) return@discoverReceivers
+            found = true
+            runOnUiThread {
+                dm.stopDiscovery()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.mdns_found_title)
+                    .setMessage("$name\n$host:$port")
+                    .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
+                        binding.etIpAddress1.setText(host)
+                        binding.etPort.setText(port.toString())
+                        saveInputs()
+                        Toast.makeText(this, getString(R.string.mdns_applied, host, port), Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton(R.string.qr_confirm_cancel, null)
+                    .show()
+            }
+        }
+        binding.root.postDelayed({
+            if (!found) {
+                dm.stopDiscovery()
+                Toast.makeText(this, getString(R.string.mdns_none), Toast.LENGTH_LONG).show()
+            }
+        }, 6_000L)
+    }
+
+    override fun onDestroy() {
+        discoveryManager?.stopDiscovery()
+        super.onDestroy()
     }
 }

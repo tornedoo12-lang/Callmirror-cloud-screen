@@ -176,6 +176,42 @@ class OutboxDb private constructor(context: Context) :
         writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
     }
 
+    data class DeliveryStatus(
+        val id: String,
+        val state: String,
+        val attempts: Int,
+        val deliveredLocal: Boolean,
+        val acceptedCloud: Boolean,
+        val lastError: String?,
+        val createdAt: Long
+    )
+
+    @Synchronized
+    fun listRecentStatus(limit: Int = 50): List<DeliveryStatus> {
+        val result = mutableListOf<DeliveryStatus>()
+        val cursor = readableDatabase.rawQuery(
+            "SELECT id, state, attempts, delivered_local, accepted_cloud, last_error, created_at " +
+                "FROM $TABLE ORDER BY created_at DESC LIMIT ?",
+            arrayOf(limit.toString())
+        )
+        cursor.use {
+            while (it.moveToNext()) {
+                result.add(
+                    DeliveryStatus(
+                        id = it.getString(0),
+                        state = it.getString(1),
+                        attempts = it.getInt(2),
+                        deliveredLocal = it.getInt(3) != 0,
+                        acceptedCloud = it.getInt(4) != 0,
+                        lastError = if (it.isNull(5)) null else it.getString(5),
+                        createdAt = it.getLong(6)
+                    )
+                )
+            }
+        }
+        return result
+    }
+
     @Synchronized
     fun pendingCount(): Int {
         readableDatabase.rawQuery(

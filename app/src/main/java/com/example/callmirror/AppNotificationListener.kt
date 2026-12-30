@@ -32,6 +32,16 @@ class AppNotificationListener : NotificationListenerService() {
         val isTransmitterMode = currentMode == 0 || isCloudTransmitter
         if (!isTransmitterMode) return
 
+        val allowlist = prefs.getStringSet("notif_allowlist", emptySet()) ?: emptySet()
+        val blocklist = prefs.getStringSet("notif_blocklist", emptySet()) ?: emptySet()
+        val quietEnabled = prefs.getBoolean("notif_quiet_enabled", false)
+        val quietStart = prefs.getInt("notif_quiet_start_hour", 23)
+        val quietEnd = prefs.getInt("notif_quiet_end_hour", 7)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (!NotificationFilter.shouldMirror(packageName, allowlist, blocklist, quietEnabled, quietStart, quietEnd, hour)) {
+            return
+        }
+
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
 

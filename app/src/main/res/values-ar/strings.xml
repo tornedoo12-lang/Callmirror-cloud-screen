@@ -136,4 +136,12 @@
     <string name="notif_incoming_call_text">مكالمة صوتية واردة</string>
     <string name="notif_silence">إسكات</string>
     <string name="err_cloud_publish">فشل الإرسال عبر السحابة</string>
+
+    <string name="delivery_status_header">حالة التسليم (Outbox)</string>
+    <string name="cloud_screen_usage_header">الشاشة السحابية: %1$d إطار (%2$d KB مرسل)</string>
+    <string name="btn_discover_mdns">🔎 اكتشاف جهاز الاستقبال تلقائيًا (mDNS)</string>
+    <string name="mdns_searching">جارٍ البحث على الشبكة المحلية…</string>
+    <string name="mdns_found_title">تم اكتشاف جهاز استقبال</string>
+    <string name="mdns_applied">تم تعبئة %1$s:%2$d</string>
+    <string name="mdns_none">لم يُكتشف جهاز بعد (تأكد من تشغيل الاستقبال أو أدخل IP يدويًا).</string>
 </resources>

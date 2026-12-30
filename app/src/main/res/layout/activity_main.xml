@@ -266,6 +266,17 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
+                <Button
+                    android:id="@+id/btnDiscoverReceivers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:backgroundTint="@color/card_border"
+                    android:text="@string/btn_discover_mdns"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp" />
+
                 <!-- Device 1 (Primary) -->
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"

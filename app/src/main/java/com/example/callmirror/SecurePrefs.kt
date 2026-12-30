@@ -85,6 +85,31 @@ object SecurePrefs {
         return true
     }
 
+    /** Wraps ML-KEM-768 + X25519 private keys using Android Keystore AES-256-GCM (never plaintext). */
+    fun savePqPrivateKeys(context: Context, mlkemPrivate: ByteArray, x25519Private: ByteArray): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val mlkB64 = Base64.encodeToString(mlkemPrivate, Base64.NO_WRAP)
+        val xB64 = Base64.encodeToString(x25519Private, Base64.NO_WRAP)
+        val encMlk = encrypt(mlkB64) ?: return false
+        val encX = encrypt(xB64) ?: return false
+        prefs.edit()
+            .putString(ENC_KEY_PREFIX + "pq_mlkem_priv", encMlk)
+            .putString(ENC_KEY_PREFIX + "pq_x25519_priv", encX)
+            .apply()
+        return true
+    }
+
+    fun loadPqPrivateKeys(context: Context): Pair<ByteArray, ByteArray>? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val encMlk = prefs.getString(ENC_KEY_PREFIX + "pq_mlkem_priv", null) ?: return null
+        val encX = prefs.getString(ENC_KEY_PREFIX + "pq_x25519_priv", null) ?: return null
+        val mlkB64 = decrypt(encMlk) ?: return null
+        val xB64 = decrypt(encX) ?: return null
+        return runCatching {
+            Base64.decode(mlkB64, Base64.NO_WRAP) to Base64.decode(xB64, Base64.NO_WRAP)
+        }.getOrNull()
+    }
+
     /** Encrypts arbitrary local string (for OutboxDb / ArchiveDb at rest). */
     fun encryptString(plain: String): String? {
         val ct = encrypt(plain) ?: return null
