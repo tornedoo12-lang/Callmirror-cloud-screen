@@ -266,6 +266,21 @@ class ReceiverService : Service() {
                 AppLogger.i(this, TAG, "Received NOTIFICATION from ${payload.appName ?: "app"}")
                 showMirroredNotification(payload.appName, payload.title, payload.text)
             }
+            CallPayload.STATUS_CHAT -> {
+                val body = payload.text ?: return
+                ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, body, ts = payload.timestamp)
+                AppLogger.i(this, TAG, "Received CHAT (${payload.id})")
+                showMirroredNotification(getString(R.string.app_name), getString(R.string.chat_title), body)
+            }
+            CallPayload.STATUS_LOCATION -> {
+                val lat = payload.lat ?: return
+                val lon = payload.lon ?: return
+                if (!LocationHelper.isValidCoordinate(lat, lon)) return
+                val label = payload.text ?: getString(R.string.location_shared_label)
+                ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, label, lat, lon, payload.timestamp)
+                AppLogger.i(this, TAG, "Received LOCATION (${payload.id})")
+                showMirroredNotification(getString(R.string.app_name), label, "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+            }
         }
     }
 

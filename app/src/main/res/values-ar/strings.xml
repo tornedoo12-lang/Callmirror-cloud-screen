@@ -170,4 +170,15 @@
     <string name="settings_saved">تم حفظ الإعدادات</string>
     <string name="settings_invalid_url">يجب أن يبدأ الرابط المخصص بـ https://</string>
     <string name="btn_save">حفظ</string>
+
+    <string name="btn_open_chat">💬 الشات ومشاركة الموقع (GPS)</string>
+    <string name="chat_title">شات الجهازين</string>
+    <string name="chat_subtitle">رسائل ومواقع GPS مشفّرة بالكامل ومحفوظة مشفّرة على الهاتف فقط.</string>
+    <string name="chat_input_hint">اكتب رسالة…</string>
+    <string name="chat_send">إرسال</string>
+    <string name="chat_send_location">📍 موقعي</string>
+    <string name="location_shared_label">موقع مشترك</string>
+    <string name="location_sent">تم إرسال الموقع</string>
+    <string name="location_unavailable">الموقع غير متاح حاليًا. فعّل GPS وحاول مجددًا.</string>
+    <string name="location_permission_needed">إذن الموقع مطلوب لمشاركة إحداثيات GPS</string>
 </resources>

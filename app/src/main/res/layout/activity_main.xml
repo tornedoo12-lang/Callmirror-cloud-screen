@@ -578,12 +578,23 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
+        <!-- Paired Chat & GPS Button -->
+        <Button
+            android:id="@+id/btnOpenChat"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_open_chat"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
         <!-- Diagnostic Log Button -->
         <Button
             android:id="@+id/btnOpenLog"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:backgroundTint="@color/card_border"
             android:text="@string/open_log"
             android:textAllCaps="false"

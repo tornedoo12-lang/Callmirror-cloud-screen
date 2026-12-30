@@ -170,4 +170,15 @@
     <string name="settings_saved">Settings saved</string>
     <string name="settings_invalid_url">Custom URL must start with https://</string>
     <string name="btn_save">Save</string>
+
+    <string name="btn_open_chat">💬 Chat &amp; Share Location (GPS)</string>
+    <string name="chat_title">Paired Chat</string>
+    <string name="chat_subtitle">End-to-end encrypted messages &amp; GPS locations stored encrypted locally.</string>
+    <string name="chat_input_hint">Write a message…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_send_location">📍 GPS</string>
+    <string name="location_shared_label">Shared Location</string>
+    <string name="location_sent">Location sent</string>
+    <string name="location_unavailable">Location unavailable. Enable GPS and try again.</string>
+    <string name="location_permission_needed">Location permission is required to share GPS coordinates</string>
 </resources>

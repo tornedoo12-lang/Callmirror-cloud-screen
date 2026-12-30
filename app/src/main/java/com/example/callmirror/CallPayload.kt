@@ -13,6 +13,8 @@ data class CallPayload(
     val callId: String? = null,
     val id: String = UUID.randomUUID().toString().replace("-", "").take(12),
     val version: Int = PROTOCOL_VERSION,
+    val lat: Double? = null,
+    val lon: Double? = null,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     fun toJson(): String {
@@ -26,6 +28,8 @@ data class CallPayload(
         if (title != null) json.put("title", title)
         if (text != null) json.put("text", text)
         if (callId != null) json.put("callId", callId)
+        if (lat != null) json.put("lat", lat)
+        if (lon != null) json.put("lon", lon)
         json.put("timestamp", timestamp)
         return json.toString()
     }
@@ -40,6 +44,8 @@ data class CallPayload(
         const val STATUS_PING = "ping"
         const val STATUS_REJECT = "reject"
         const val STATUS_NOTIFICATION = "notification"
+        const val STATUS_CHAT = "chat"
+        const val STATUS_LOCATION = "location"
 
         fun fromJson(jsonStr: String): CallPayload? {
             return try {
@@ -54,6 +60,8 @@ data class CallPayload(
                     callId = if (json.has("callId")) json.getString("callId") else null,
                     id = json.optString("id", UUID.randomUUID().toString().replace("-", "").take(12)),
                     version = json.optInt("version", 1),
+                    lat = if (json.has("lat") && !json.isNull("lat")) json.getDouble("lat") else null,
+                    lon = if (json.has("lon") && !json.isNull("lon")) json.getDouble("lon") else null,
                     timestamp = json.optLong("timestamp", System.currentTimeMillis())
                 )
             } catch (e: Exception) {

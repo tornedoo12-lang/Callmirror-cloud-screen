@@ -268,6 +268,10 @@ class MainActivity : AppCompatActivity() {
         binding.btnAdvancedSettings.setOnClickListener {
             showAdvancedSettingsDialog()
         }
+
+        binding.btnOpenChat.setOnClickListener {
+            startActivity(Intent(this, ChatActivity::class.java))
+        }
     }
 
     private fun loadSavedPreferences() {
