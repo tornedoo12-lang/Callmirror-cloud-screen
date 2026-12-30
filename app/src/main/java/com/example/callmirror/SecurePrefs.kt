@@ -83,14 +83,16 @@ object SecurePrefs {
         null
     }
 
-    private fun decrypt(encoded: String): String? = try {
-        val data = Base64.decode(encoded, Base64.NO_WRAP)
-        if (data.size <= IV_LEN + 16) return null
-        val iv = data.copyOfRange(0, IV_LEN)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
-        String(cipher.doFinal(data, IV_LEN, data.size - IV_LEN), Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
+    private fun decrypt(encoded: String): String? {
+        return try {
+            val data = Base64.decode(encoded, Base64.NO_WRAP)
+            if (data.size <= IV_LEN + 16) return null
+            val iv = data.copyOfRange(0, IV_LEN)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(data, IV_LEN, data.size - IV_LEN), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 }
