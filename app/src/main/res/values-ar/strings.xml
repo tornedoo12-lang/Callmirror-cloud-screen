@@ -102,7 +102,7 @@
 
     <string name="toast_code_generated">تم توليد كود أمان قوي. انسخه أو اعرض الباركود (QR) للأجهزة الأخرى.</string>
     <string name="toast_code_copied">تم نسخ الكود!</string>
-    <string name="toast_code_required">كود الأمان مطلوب (12 حرفًا/رقمًا على الأقل و4 أحرف مختلفة). اضغط «توليد كود عشوائي جديد».</string>
+    <string name="toast_code_required">كود الأمان مطلوب (%1$d حرفًا/رقمًا على الأقل و4 أحرف مختلفة). اضغط «توليد كود عشوائي جديد».</string>
     <string name="toast_tx_started">تم تشغيل خدمة الإرسال</string>
     <string name="toast_rx_started">تم تشغيل خدمة الاستقبال</string>
     <string name="toast_perms_granted">تم منح الصلاحيات!</string>
