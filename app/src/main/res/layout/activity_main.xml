@@ -238,6 +238,15 @@
                         android:textAllCaps="false"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchAutoGps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:checked="true"
+                        android:text="@string/switch_auto_gps_tx"
+                        android:textColor="@color/text_primary" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -465,6 +474,25 @@
                     android:text="@string/btn_view_screen"
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switchRemoteGpsTracking"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="@string/switch_remote_gps_tracking"
+                    android:textColor="@color/text_primary" />
+
+                <Button
+                    android:id="@+id/btnRequestLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/card_border"
+                    android:text="@string/btn_request_location"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary" />
 
                 <Button
                     android:id="@+id/btnOpenArchive"

@@ -46,6 +46,8 @@ data class CallPayload(
         const val STATUS_NOTIFICATION = "notification"
         const val STATUS_CHAT = "chat"
         const val STATUS_LOCATION = "location"
+        const val STATUS_CMD_REQUEST_LOCATION = "cmd_request_location"
+        const val STATUS_CMD_SET_GPS_TRACKING = "cmd_set_gps_tracking"
 
         fun fromJson(jsonStr: String): CallPayload? {
             return try {

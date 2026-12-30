@@ -181,4 +181,11 @@
     <string name="location_sent">Location sent</string>
     <string name="location_unavailable">Location unavailable. Enable GPS and try again.</string>
     <string name="location_permission_needed">Location permission is required to share GPS coordinates</string>
+
+    <string name="switch_auto_gps_tx">🛰 Auto-send GPS location (every 5 min)</string>
+    <string name="switch_remote_gps_tracking">🛰 Remote Auto GPS Tracking (Transmitter)</string>
+    <string name="btn_request_location">📍 Request Transmitter Location Now</string>
+    <string name="toast_gps_request_sent">GPS location request sent to Transmitter</string>
+    <string name="toast_gps_tracking_on">Enabled auto GPS on Transmitter</string>
+    <string name="toast_gps_tracking_off">Disabled auto GPS on Transmitter</string>
 </resources>

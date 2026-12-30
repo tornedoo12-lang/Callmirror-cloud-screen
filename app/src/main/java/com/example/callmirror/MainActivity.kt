@@ -272,6 +272,55 @@ class MainActivity : AppCompatActivity() {
         binding.btnOpenChat.setOnClickListener {
             startActivity(Intent(this, ChatActivity::class.java))
         }
+
+        binding.switchAutoGps.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("auto_gps_enabled", isChecked).apply()
+            if (isChecked) {
+                val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (!fine && !coarse) {
+                    requestPermissionsLauncher.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                    )
+                }
+            }
+        }
+
+        binding.switchRemoteGpsTracking.setOnCheckedChangeListener { _, isChecked ->
+            val payload = CallPayload(
+                status = CallPayload.STATUS_CMD_SET_GPS_TRACKING,
+                text = if (isChecked) "on" else "off"
+            )
+            sendRemoteCommandToTransmitter(payload)
+            Toast.makeText(
+                this,
+                getString(if (isChecked) R.string.toast_gps_tracking_on else R.string.toast_gps_tracking_off),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        binding.btnRequestLocation.setOnClickListener {
+            sendRemoteCommandToTransmitter(CallPayload(status = CallPayload.STATUS_CMD_REQUEST_LOCATION))
+            Toast.makeText(this, getString(R.string.toast_gps_request_sent), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun sendRemoteCommandToTransmitter(payload: CallPayload) {
+        val code = SecurePrefs.getPairingCode(this).ifBlank { currentCode() }
+        if (!CryptoUtils.isStrongCode(code)) {
+            requireStrongCode()
+            return
+        }
+        val endpoint = CloudConfig.resolve(this)
+        val txIp = ReceiverService.lastTransmitterIp
+        val cmdPort = prefs.getInt("transmitter_cmd_port", 8081)
+        CoroutineScope(Dispatchers.IO).launch {
+            if (!txIp.isNullOrBlank()) {
+                SecureTransport.send(txIp, cmdPort, payload, code, 2500)
+            }
+            CloudMirrorManager.publishOnce(code, payload, endpoint)
+        }
+        AppLogger.i(this, "RemoteCmd", "Sent ${payload.status} (${payload.id})")
     }
 
     private fun loadSavedPreferences() {
@@ -296,6 +345,7 @@ class MainActivity : AppCompatActivity() {
         binding.layoutCloudTransmitCodeBox.visibility = View.VISIBLE
 
         binding.switchArchive.isChecked = prefs.getBoolean("enable_archive", true)
+        binding.switchAutoGps.isChecked = prefs.getBoolean("auto_gps_enabled", true)
         binding.switchSound.isChecked = prefs.getBoolean(PREFS_KEY_SOUND, true)
         binding.switchVibration.isChecked = prefs.getBoolean(PREFS_KEY_VIBRATION, true)
         binding.switchMirrorNotifications.isChecked = prefs.getBoolean(PREFS_KEY_MIRROR_NOTIFICATIONS, true)
