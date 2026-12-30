@@ -10,13 +10,13 @@
     <string name="ip_offline">IP: غير متصل / وضع نقطة اتصال</string>
     <string name="ip_label">IP: %1$s</string>
 
-    <string name="tab_transmitter">المرسل (المتحكم)</string>
-    <string name="tab_receiver">المستقبل (المتحكم به)</string>
+    <string name="tab_transmitter">الإرسال (هاتف الشريحة)</string>
+    <string name="tab_receiver">الاستقبال (الجهاز الأساسي)</string>
 
-    <string name="tx_mode_header">وضع المرسل (الجهاز المتحكم)</string>
-    <string name="tx_mode_desc">يعمل على الجهاز المتحكم. يتيح لك إدارة الأجهزة المستقبلة، عرض شاشة الجهاز المستقبل، والتحكم في تتبع GPS عن بُعد.</string>
-    <string name="rx_mode_header">وضع المستقبل (الجهاز المتحكم به)</string>
-    <string name="rx_mode_desc">يعمل على الجهاز المتحكم به. يستقبل التنبيهات والأوامر، يتيح مشاركة شاشته مع المتحكم، وإرسال موقع GPS تلقائيًا.</string>
+    <string name="tx_mode_header">وضع الإرسال (هاتف الشريحة / الهوتسبوت)</string>
+    <string name="tx_mode_desc">يعمل على هاتف الشريحة. يلتقط المكالمات الواردة وواتساب ويعكسها حتى 4 أجهزة استقبال محليًا أو عبر السحابة.</string>
+    <string name="rx_mode_header">وضع الاستقبال (الهاتف الأساسي / التابلت)</string>
+    <string name="rx_mode_desc">يعمل على هاتفك الأساسي أو التابلت. يستقبل المكالمات الواردة من الهوتسبوت أو السحابة مع تنبيه كامل الشاشة.</string>
 
     <string name="tx_active_title">خدمة الإرسال نشطة</string>
     <string name="tx_active_subtitle">جارٍ تحويل المكالمات والإشعارات (محلي وسحابي)</string>
@@ -67,7 +67,7 @@
     <string name="rx_code_hint">كود الأمان (نفس كود الإرسال)</string>
     <string name="rx_code_helper">إلزامي للواي فاي والسحابة. امسح باركود QR أو الصق الكود من هاتف الإرسال.</string>
     <string name="switch_archive">📂 حفظ المكالمات والإشعارات في الأرشيف</string>
-    <string name="btn_view_screen">🖥️ عرض شاشة الجهاز المستقبل</string>
+    <string name="btn_view_screen">🖥️ عرض شاشة هاتف الإرسال</string>
     <string name="open_archive">📂 فتح الأرشيف</string>
     <string name="btn_overlay_permission">منح إذن الظهور فوق التطبيقات</string>
 
@@ -78,7 +78,7 @@
     <string name="btn_notification_access">منح إذن قراءة الإشعارات</string>
 
     <string name="btn_test_mirror">إرسال إشارة رنين تجريبية 🚀</string>
-    <string name="btn_share_screen">🖥️ مشاركة شاشتي للمتحكم (واي فاي)</string>
+    <string name="btn_share_screen">🖥️ مشاركة شاشتي للمستقبل (واي فاي)</string>
     <string name="btn_stop_share_screen">⏹ إيقاف مشاركة الشاشة</string>
     <string name="btn_share_screen_cloud">☁️ مشاركة الشاشة عبر السحابة (لقطات)</string>
     <string name="btn_stop_share_screen_cloud">⏹ إيقاف المشاركة السحابية</string>
@@ -185,9 +185,9 @@
     <string name="switch_auto_gps_tx">🛰 إرسال موقع GPS تلقائيًا (كل 5 دقائق)</string>
     <string name="switch_remote_gps_tracking">🛰 تفعيل التتبع التلقائي للـ GPS (المرسل)</string>
     <string name="btn_request_location">📍 طلب موقع هاتف الإرسال الآن</string>
-    <string name="toast_gps_request_sent">تم إرسال طلب الموقع إلى الجهاز المستقبل</string>
-    <string name="toast_gps_tracking_on">تم تفعيل التتبع التلقائي على الجهاز المستقبل</string>
-    <string name="toast_gps_tracking_off">تم إيقاف التتبع التلقائي على الجهاز المستقبل</string>
+    <string name="toast_gps_request_sent">تم إرسال طلب الموقع إلى هاتف الإرسال</string>
+    <string name="toast_gps_tracking_on">تم تفعيل التتبع التلقائي على هاتف الإرسال</string>
+    <string name="toast_gps_tracking_off">تم إيقاف التتبع التلقائي على هاتف الإرسال</string>
 
     <string name="btn_theme_picker">🎨 ألوان الواجهة الزجاجية (Theme)</string>
     <string name="theme_dialog_title">اختر لون التصميم الزجاجي</string>
@@ -198,6 +198,4 @@
     <string name="switch_auto_gps_rx">🛰 إرسال موقع GPS تلقائيًا للمتحكم (كل 5 دقائق)</string>
     <string name="switch_remote_gps_ctrl">🛰 تفعيل التتبع التلقائي للـ GPS (المستقبل)</string>
     <string name="btn_request_location_ctrl">📍 طلب موقع الجهاز المستقبل الآن</string>
-    <string name="controller_section_title">🎛 التحكم عن بُعد ومراقبة المستقبل</string>
-    <string name="controlled_sharing_title">📡 المشاركة والبث للمتحكم</string>
 </resources>

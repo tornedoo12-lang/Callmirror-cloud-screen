@@ -57,15 +57,15 @@ class MainActivity : AppCompatActivity() {
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
             val isCloud = pendingScreenMode == ScreenShareService.MODE_CLOUD
-            val ip = resolveScreenShareTargetIp()
-            if (!isCloud && ip.isBlank()) {
+            val ip = getCombinedIps().split("[,;\\s]+".toRegex()).firstOrNull { it.isNotBlank() }
+            if (!isCloud && ip.isNullOrBlank()) {
                 Toast.makeText(this, getString(R.string.toast_enter_ip_or_cloud), Toast.LENGTH_SHORT).show()
             } else {
                 val svc = Intent(this, ScreenShareService::class.java).apply {
                     putExtra(ScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
                     putExtra(ScreenShareService.EXTRA_DATA, data)
                     putExtra(ScreenShareService.EXTRA_MODE, pendingScreenMode)
-                    putExtra(ScreenShareService.EXTRA_TARGET, ip)
+                    putExtra(ScreenShareService.EXTRA_TARGET, ip ?: "")
                 }
                 ContextCompat.startForegroundService(this, svc)
                 val msg = if (isCloud) {
@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
                 binding.root.postDelayed({ updateScreenShareButton() }, 700)
             } else {
                 if (!requireStrongCode()) return@setOnClickListener
-                if (resolveScreenShareTargetIp().isBlank()) {
+                if (getCombinedIps().isBlank()) {
                     Toast.makeText(this, getString(R.string.toast_screen_share_ip), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
@@ -296,7 +296,7 @@ class MainActivity : AppCompatActivity() {
                 status = CallPayload.STATUS_CMD_SET_GPS_TRACKING,
                 text = if (isChecked) "on" else "off"
             )
-            sendRemoteCommandToReceiver(payload)
+            sendRemoteCommandToTransmitter(payload)
             Toast.makeText(
                 this,
                 getString(if (isChecked) R.string.toast_gps_tracking_on else R.string.toast_gps_tracking_off),
@@ -305,19 +305,27 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnRequestLocation.setOnClickListener {
-            sendRemoteCommandToReceiver(CallPayload(status = CallPayload.STATUS_CMD_REQUEST_LOCATION))
+            sendRemoteCommandToTransmitter(CallPayload(status = CallPayload.STATUS_CMD_REQUEST_LOCATION))
             Toast.makeText(this, getString(R.string.toast_gps_request_sent), Toast.LENGTH_SHORT).show()
         }
     }
 
-    private fun sendRemoteCommandToReceiver(payload: CallPayload) {
+    private fun sendRemoteCommandToTransmitter(payload: CallPayload) {
         val code = SecurePrefs.getPairingCode(this).ifBlank { currentCode() }
         if (!CryptoUtils.isStrongCode(code)) {
             requireStrongCode()
             return
         }
-        MessageDispatcher.enqueueAndSchedule(this, payload)
-        AppLogger.i(this, "RemoteCmd", "Queued ${payload.status} (${payload.id}) for Receiver")
+        val endpoint = CloudConfig.resolve(this)
+        val txIp = ReceiverService.lastTransmitterIp
+        val cmdPort = prefs.getInt("transmitter_cmd_port", 8081)
+        CoroutineScope(Dispatchers.IO).launch {
+            if (!txIp.isNullOrBlank()) {
+                SecureTransport.send(txIp, cmdPort, payload, code, 2500)
+            }
+            CloudMirrorManager.publishOnce(code, payload, endpoint)
+        }
+        AppLogger.i(this, "RemoteCmd", "Sent ${payload.status} (${payload.id})")
     }
 
     private fun loadSavedPreferences() {
@@ -371,12 +379,6 @@ class MainActivity : AppCompatActivity() {
         ).filter { it.isNotBlank() }.joinToString(", ")
     }
 
-    private fun resolveScreenShareTargetIp(): String {
-        val lastControllerIp = ReceiverService.lastTransmitterIp?.trim().orEmpty()
-        if (lastControllerIp.isNotBlank()) return lastControllerIp
-        return getCombinedIps().split("[,;\\s]+".toRegex()).firstOrNull { it.isNotBlank() }.orEmpty()
-    }
-
     private fun saveInputs() {
         val combinedIps = getCombinedIps()
         val port = binding.etPort.text.toString().trim().toIntOrNull() ?: 8080
@@ -408,11 +410,10 @@ class MainActivity : AppCompatActivity() {
                 binding.tilIpAddress.visibility = View.VISIBLE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.VISIBLE
-                binding.layoutControllerActions.visibility = View.VISIBLE
                 binding.layoutReceiverToggles.visibility = View.GONE
                 binding.btnTestMirror.visibility = View.VISIBLE
-                binding.btnShareScreen.visibility = View.GONE
-                binding.btnShareScreenCloud.visibility = View.GONE
+                binding.btnShareScreen.visibility = View.VISIBLE
+                binding.btnShareScreenCloud.visibility = View.VISIBLE
                 binding.btnOverlayPermission.visibility = View.GONE
 
                 val isRunning = TransmitterService.isRunning
@@ -436,11 +437,10 @@ class MainActivity : AppCompatActivity() {
                 binding.tilIpAddress.visibility = View.GONE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.GONE
-                binding.layoutControllerActions.visibility = View.GONE
                 binding.layoutReceiverToggles.visibility = View.VISIBLE
                 binding.btnTestMirror.visibility = View.GONE
-                binding.btnShareScreen.visibility = View.VISIBLE
-                binding.btnShareScreenCloud.visibility = View.VISIBLE
+                binding.btnShareScreen.visibility = View.GONE
+                binding.btnShareScreenCloud.visibility = View.GONE
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     val hasOverlay = Settings.canDrawOverlays(this)

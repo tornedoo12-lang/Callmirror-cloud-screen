@@ -238,56 +238,16 @@
                         android:textAllCaps="false"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchAutoGps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:checked="true"
+                        android:text="@string/switch_auto_gps_tx"
+                        android:textColor="@color/text_primary" />
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- Remote Control & Monitoring Card (Transmitter = Controller) -->
-            <LinearLayout
-                android:id="@+id/layoutControllerActions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_card"
-                android:orientation="vertical"
-                android:padding="12dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/controller_section_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <Button
-                    android:id="@+id/btnViewScreen"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:backgroundTint="@color/purple_500"
-                    android:text="@string/btn_view_screen"
-                    android:textAllCaps="false"
-                    android:textColor="@color/white"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.switchmaterial.SwitchMaterial
-                    android:id="@+id/switchRemoteGpsTracking"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:checked="true"
-                    android:text="@string/switch_remote_gps_ctrl"
-                    android:textColor="@color/text_primary" />
-
-                <Button
-                    android:id="@+id/btnRequestLocation"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/card_border"
-                    android:text="@string/btn_request_location_ctrl"
-                    android:textAllCaps="false"
-                    android:textColor="@color/text_primary" />
             </LinearLayout>
 
             <!-- Multi-Device Receivers Section (Up to 4 devices) -->
@@ -505,54 +465,34 @@
                     android:text="@string/switch_archive"
                     android:textColor="@color/text_primary" />
 
-                <!-- Sharing & Telemetry sent to Controller (Receiver = Controlled) -->
-                <LinearLayout
+                <Button
+                    android:id="@+id/btnViewScreen"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_card"
-                    android:orientation="vertical"
-                    android:padding="12dp">
+                    android:layout_marginTop="8dp"
+                    android:backgroundTint="@color/purple_500"
+                    android:text="@string/btn_view_screen"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/controlled_sharing_title"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switchRemoteGpsTracking"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="@string/switch_remote_gps_tracking"
+                    android:textColor="@color/text_primary" />
 
-                    <Button
-                        android:id="@+id/btnShareScreen"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
-                        android:backgroundTint="@color/card_border"
-                        android:text="@string/btn_share_screen"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold" />
-
-                    <Button
-                        android:id="@+id/btnShareScreenCloud"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
-                        android:backgroundTint="@color/card_border"
-                        android:text="@string/btn_share_screen_cloud"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/switchAutoGps"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:checked="true"
-                        android:text="@string/switch_auto_gps_rx"
-                        android:textColor="@color/text_primary" />
-                </LinearLayout>
+                <Button
+                    android:id="@+id/btnRequestLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/card_border"
+                    android:text="@string/btn_request_location"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary" />
 
                 <Button
                     android:id="@+id/btnOpenArchive"
@@ -625,6 +565,30 @@
             android:layout_marginTop="16dp"
             android:backgroundTint="@color/card_border"
             android:text="@string/btn_test_mirror"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textStyle="bold" />
+
+        <!-- Share my screen (Transmitter Mode) -->
+        <Button
+            android:id="@+id/btnShareScreen"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_share_screen"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textStyle="bold" />
+
+        <!-- Share my screen via Cloud (slow snapshots, works over the internet) -->
+        <Button
+            android:id="@+id/btnShareScreenCloud"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_share_screen_cloud"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textStyle="bold" />
