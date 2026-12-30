@@ -68,24 +68,7 @@ class CallStateReceiver : BroadcastReceiver() {
                                 )
                             }
 
-                            val jobs = mutableListOf<kotlinx.coroutines.Job>()
-                            if (receiverIp.isNotBlank()) {
-                                receiverIp.split("[,;\\s]+".toRegex())
-                                    .filter { it.isNotBlank() }
-                                    .distinct()
-                                    .take(4)
-                                    .forEach { ip ->
-                                        jobs += launch {
-                                            SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000)
-                                        }
-                                    }
-                            }
-                            if (cloudEnabled && pairingCode.isNotBlank()) {
-                                jobs += launch {
-                                    CloudMirrorManager.publishOnce(pairingCode, payload)
-                                }
-                            }
-                            jobs.forEach { it.join() }
+                            MessageDispatcher.dispatchNow(context, payload)
                         } catch (e: Exception) {
                             Log.e(TAG, "Direct send failed: ${e.message}")
                         } finally {

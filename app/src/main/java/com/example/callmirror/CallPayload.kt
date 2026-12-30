@@ -1,6 +1,7 @@
 package com.example.callmirror
 
 import org.json.JSONObject
+import java.util.UUID
 
 data class CallPayload(
     val status: String, // "ringing", "answered", "ended", "missed", "ping", "reject", "notification"
@@ -10,10 +11,14 @@ data class CallPayload(
     val title: String? = null,
     val text: String? = null,
     val callId: String? = null,
+    val id: String = UUID.randomUUID().toString().replace("-", "").take(12),
+    val version: Int = PROTOCOL_VERSION,
     val timestamp: Long = System.currentTimeMillis()
 ) {
     fun toJson(): String {
         val json = JSONObject()
+        json.put("id", id)
+        json.put("version", version)
         json.put("status", status)
         if (number != null) json.put("number", number)
         if (name != null) json.put("name", name)
@@ -26,6 +31,8 @@ data class CallPayload(
     }
 
     companion object {
+        const val PROTOCOL_VERSION = 2
+
         const val STATUS_RINGING = "ringing"
         const val STATUS_ANSWERED = "answered"
         const val STATUS_ENDED = "ended"
@@ -45,6 +52,8 @@ data class CallPayload(
                     title = if (json.has("title")) json.getString("title") else null,
                     text = if (json.has("text")) json.getString("text") else null,
                     callId = if (json.has("callId")) json.getString("callId") else null,
+                    id = json.optString("id", UUID.randomUUID().toString().replace("-", "").take(12)),
+                    version = json.optInt("version", 1),
                     timestamp = json.optLong("timestamp", System.currentTimeMillis())
                 )
             } catch (e: Exception) {

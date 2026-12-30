@@ -7,14 +7,21 @@ import java.io.PrintWriter
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/** Encrypted + authenticated local (Wi-Fi / Hotspot) transport. */
+/**
+ * Encrypted + authenticated local (Wi-Fi / Hotspot) transport with explicit ACK.
+ * Receiver replies `ACK <id>\n` only after decrypting and validating the payload.
+ */
 object SecureTransport {
 
     private const val TAG = "SecureTransport"
     private const val MAX_LINE = 16 * 1024
     private const val READ_TIMEOUT_MS = 5000
+    private const val ACK_TIMEOUT_MS = 2000
 
-    /** Sends one encrypted line. Returns false (and sends nothing) if the code is missing/weak. */
+    /**
+     * Sends one encrypted line and waits up to 2s for `ACK <payload.id>`.
+     * Returns true only when the receiver explicitly acknowledges receipt.
+     */
     fun send(ip: String, port: Int, payload: CallPayload, code: String, connectTimeoutMs: Int = 2500): Boolean {
         if (!CryptoUtils.isStrongCode(code)) {
             Log.w(TAG, "Not sending: pairing code missing or too short")
@@ -25,10 +32,19 @@ object SecureTransport {
         return try {
             socket = Socket()
             socket.connect(InetSocketAddress(ip, port), connectTimeoutMs)
+            socket.soTimeout = ACK_TIMEOUT_MS
             val writer = PrintWriter(OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true)
             writer.println(encrypted)
             writer.flush()
-            true
+
+            val ackLine = readBoundedLine(socket.getInputStream())?.trim()
+            val expected = "ACK ${payload.id}"
+            if (ackLine == expected) {
+                true
+            } else {
+                Log.w(TAG, "Missing or invalid ACK (got: ${ackLine ?: "eof"})")
+                false
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Local send failed")
             false
@@ -37,14 +53,25 @@ object SecureTransport {
         }
     }
 
-    /** Reads one bounded line from the socket and returns the decrypted payload, or null if invalid. */
+    /**
+     * Reads one bounded line from the socket, decrypts & validates it,
+     * sends `ACK <id>\n` on success, and returns the payload (or null if invalid).
+     */
     fun receive(socket: Socket, code: String): CallPayload? {
         if (!CryptoUtils.isStrongCode(code)) return null
         return try {
             socket.soTimeout = READ_TIMEOUT_MS
             val line = readBoundedLine(socket.getInputStream()) ?: return null
             val plain = CryptoUtils.decrypt(line.trim(), code) ?: return null
-            CallPayload.fromJson(plain)
+            val payload = CallPayload.fromJson(plain) ?: return null
+            try {
+                val writer = PrintWriter(OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true)
+                writer.println("ACK ${payload.id}")
+                writer.flush()
+            } catch (_: Exception) {
+                // Non-fatal if sender disconnected early
+            }
+            payload
         } catch (e: Exception) {
             null
         }

@@ -213,48 +213,24 @@ class TransmitterService : Service() {
 
         scope.launch {
             val transition = callStateMachine.onStateChanged(stateStr) ?: return@launch
-            when (transition.status) {
-                CallPayload.STATUS_RINGING -> {
-                    var callerName: String? = null
-                    val callerNumber = number
-
-                    if (!callerNumber.isNullOrBlank()) {
-                        callerName = ContactUtils.getContactName(applicationContext, callerNumber)
-                    }
-
-                    val payload = CallPayload(
-                        status = CallPayload.STATUS_RINGING,
-                        number = callerNumber ?: "Unknown",
-                        name = callerName ?: callerNumber ?: "Unknown Caller",
-                        callId = transition.callId
-                    )
-
-                    // Dispatch concurrently to all target devices on local network
-                    targetIps.forEach { ip ->
-                        launch {
-                            sendPayload(ip, receiverPort, payload)
-                        }
-                    }
-
-                    // Always dispatch to Cloud Relay if configured (even without local receiver IP)
-                    cloudMirrorManager?.sendPayload(payload)
-                    Log.d(TAG, "Dispatched RINGING payload (${transition.callId}) to cloud and ${targetIps.size} local devices")
-                }
-                else -> {
-                    val payload = CallPayload(
-                        status = transition.status,
-                        callId = transition.callId
-                    )
-                    targetIps.forEach { ip ->
-                        launch {
-                            sendPayload(ip, receiverPort, payload)
-                        }
-                    }
-
-                    cloudMirrorManager?.sendPayload(payload)
-                    Log.d(TAG, "Dispatched ENDED payload to cloud and ${targetIps.size} local devices")
-                }
+            val payload = if (transition.status == CallPayload.STATUS_RINGING) {
+                val callerName = if (!number.isNullOrBlank()) {
+                    ContactUtils.getContactName(applicationContext, number)
+                } else null
+                CallPayload(
+                    status = CallPayload.STATUS_RINGING,
+                    number = number ?: "Unknown",
+                    name = callerName ?: number ?: "Unknown Caller",
+                    callId = transition.callId
+                )
+            } else {
+                CallPayload(
+                    status = transition.status,
+                    callId = transition.callId
+                )
             }
+            MessageDispatcher.dispatchNow(applicationContext, payload)
+            Log.d(TAG, "Dispatched ${payload.status} (${transition.callId}) via MessageDispatcher")
         }
     }
 
