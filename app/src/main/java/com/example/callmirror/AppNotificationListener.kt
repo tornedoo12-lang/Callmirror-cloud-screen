@@ -32,6 +32,16 @@ class AppNotificationListener : NotificationListenerService() {
         val isTransmitterMode = currentMode == 0 || isCloudTransmitter
         if (!isTransmitterMode) return
 
+        val allowlist = prefs.getStringSet("notif_allowlist", emptySet()) ?: emptySet()
+        val blocklist = prefs.getStringSet("notif_blocklist", emptySet()) ?: emptySet()
+        val quietEnabled = prefs.getBoolean("notif_quiet_enabled", false)
+        val quietStart = prefs.getInt("notif_quiet_start_hour", 23)
+        val quietEnd = prefs.getInt("notif_quiet_end_hour", 7)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (!NotificationFilter.shouldMirror(packageName, allowlist, blocklist, quietEnabled, quietStart, quietEnd, hour)) {
+            return
+        }
+
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
 
@@ -84,26 +94,9 @@ class AppNotificationListener : NotificationListenerService() {
             return
         }
 
-        // Fallback dispatch if service was not in memory
-        val receiverIpRaw = prefs.getString("receiver_ip", "") ?: ""
-        val receiverPort = prefs.getInt("receiver_port", 8080)
-        val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
-
+        // Fallback dispatch through unified encrypted outbox + parallel local/cloud delivery
         scope.launch {
-            if (receiverIpRaw.isNotBlank()) {
-                val targetIps = receiverIpRaw.split("[,;\\s]+".toRegex())
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .take(4)
-                targetIps.forEach { ip ->
-                    SecureTransport.send(ip, receiverPort, payload, pairingCode)
-                }
-            }
-
-            if (prefs.getBoolean("enable_cloud_transmit", true) && pairingCode.isNotBlank()) {
-                CloudMirrorManager.publishOnce(pairingCode, payload)
-            }
+            MessageDispatcher.dispatchNow(applicationContext, payload)
         }
     }
 }

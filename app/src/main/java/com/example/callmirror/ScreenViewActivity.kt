@@ -79,7 +79,7 @@ class ScreenViewActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         code = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
-            ?: prefs.getString("cloud_pairing_code", "") ?: ""
+            ?: SecurePrefs.getPairingCode(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,7 +93,7 @@ class ScreenViewActivity : AppCompatActivity() {
         }
         frame.addView(imageView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         statusView = TextView(this).apply {
-            text = "Waiting for the other phone to share its screen…\n(Wi-Fi: live • Cloud: a snapshot every ~10 seconds)"
+            text = getString(R.string.screen_waiting_hint)
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(color(R.color.text_secondary))
@@ -116,7 +116,7 @@ class ScreenViewActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val save = Button(this).apply {
-            text = "📸 Save screenshot"
+            text = getString(R.string.screen_save_shot)
             isAllCaps = false
             setTextColor(color(R.color.white))
             backgroundTintList = ContextCompat.getColorStateList(this@ScreenViewActivity, R.color.purple_500)

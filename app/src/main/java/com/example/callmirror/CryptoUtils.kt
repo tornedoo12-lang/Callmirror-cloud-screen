@@ -1,9 +1,9 @@
 package com.example.callmirror
 
-import android.util.Base64
 import android.util.Log
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -31,6 +31,7 @@ object CryptoUtils {
     private const val IV_LEN = 12
     private const val MAX_AGE_MS = 10 * 60 * 1000L
     const val MIN_CODE_LENGTH = 12
+    private const val MIN_DISTINCT_CHARS = 4
 
     private class Keys(val aesKey: SecretKeySpec, val topic: String, val screenTopic: String)
 
@@ -49,11 +50,16 @@ object CryptoUtils {
         }
     }
 
+    internal fun clearReplayCacheForTesting() = synchronized(seenIvs) { seenIvs.clear() }
+
     /** Normalizes user input so both phones always derive the same key. */
     fun normalizeCode(code: String): String =
         code.trim().filter { it.isLetterOrDigit() }.lowercase()
 
-    fun isStrongCode(code: String): Boolean = normalizeCode(code).length >= MIN_CODE_LENGTH
+    fun isStrongCode(code: String): Boolean {
+        val clean = normalizeCode(code)
+        return clean.length >= MIN_CODE_LENGTH && clean.toSet().size >= MIN_DISTINCT_CHARS
+    }
 
     /** 20 random characters (~100 bits), formatted XXXXX-XXXXX-XXXXX-XXXXX. */
     fun generateStrongCode(): String {
@@ -62,10 +68,11 @@ object CryptoUtils {
         return raw.chunked(5).joinToString("-")
     }
 
-    private fun keysFor(code: String): Keys {
+    private fun keysFor(code: String, salt: String = SALT): Keys {
         val clean = normalizeCode(code)
-        return keyCache.getOrPut(clean) {
-            val spec = PBEKeySpec(clean.toCharArray(), SALT.toByteArray(Charsets.UTF_8), ITERATIONS, 512)
+        val cacheKey = "$salt|$clean"
+        return keyCache.getOrPut(cacheKey) {
+            val spec = PBEKeySpec(clean.toCharArray(), salt.toByteArray(Charsets.UTF_8), ITERATIONS, 512)
             val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
             val aes = SecretKeySpec(derived.copyOfRange(0, 32), "AES")
             val topicBytes = derived.copyOfRange(32, 48)
@@ -75,6 +82,31 @@ object CryptoUtils {
                 .copyOfRange(0, 16)
                 .joinToString("") { "%02x".format(it) }
             Keys(aes, "cm2_$topic", "cs2_$screen")
+        }
+    }
+
+    /** Generates a 16-byte random hex salt for per-pairing key derivation. */
+    fun generateSalt(): String {
+        val bytes = ByteArray(16).also { secureRandom.nextBytes(it) }
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    /** Creates an HMAC-style key confirmation proof over a nonce so wrong keys are distinguished from offline networks. */
+    fun createHandshake(code: String, nonce: String, salt: String = SALT): String {
+        val keyBytes = keysFor(code, salt).aesKey.encoded
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(keyBytes, "HmacSHA256"))
+        val digest = mac.doFinal("callmirror-handshake:$nonce".toByteArray(Charsets.UTF_8))
+        return Base64.getEncoder().encodeToString(digest)
+    }
+
+    fun verifyHandshake(code: String, nonce: String, proof: String, salt: String = SALT): Boolean {
+        return try {
+            val expected = createHandshake(code, nonce, salt).toByteArray(Charsets.UTF_8)
+            val actual = proof.toByteArray(Charsets.UTF_8)
+            MessageDigest.isEqual(expected, actual)
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -93,7 +125,7 @@ object CryptoUtils {
             cipher.init(Cipher.ENCRYPT_MODE, keys.aesKey, GCMParameterSpec(128, iv))
             cipher.updateAAD(AAD)
             val ct = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-            PREFIX + Base64.encodeToString(iv + ct, Base64.NO_WRAP)
+            PREFIX + Base64.getEncoder().encodeToString(iv + ct)
         } catch (e: Exception) {
             Log.e(TAG, "Encryption failed")
             null
@@ -133,10 +165,10 @@ object CryptoUtils {
     fun decrypt(message: String, code: String): String? {
         if (!message.startsWith(PREFIX)) return null // reject unencrypted messages
         return try {
-            val data = Base64.decode(message.substring(PREFIX.length), Base64.NO_WRAP)
+            val data = Base64.getDecoder().decode(message.substring(PREFIX.length))
             if (data.size <= IV_LEN + 16) return null
             val iv = data.copyOfRange(0, IV_LEN)
-            val ivKey = Base64.encodeToString(iv, Base64.NO_WRAP)
+            val ivKey = Base64.getEncoder().encodeToString(iv)
 
             val keys = keysFor(code)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")

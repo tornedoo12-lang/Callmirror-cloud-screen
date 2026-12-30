@@ -27,6 +27,7 @@ class CallAlertActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_CALLER_NAME = "extra_caller_name"
         const val EXTRA_CALLER_NUMBER = "extra_caller_number"
+        const val EXTRA_CALL_ID = "extra_call_id"
         const val ACTION_DISMISS_ALERT = "com.example.callmirror.DISMISS_ALERT"
     }
 
@@ -37,11 +38,35 @@ class CallAlertActivity : AppCompatActivity() {
         binding = ActivityCallAlertBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val callerName = intent.getStringExtra(EXTRA_CALLER_NAME) ?: "Unknown via Hotspot"
-        val callerNumber = intent.getStringExtra(EXTRA_CALLER_NUMBER) ?: "No Number"
+        val callerName = intent.getStringExtra(EXTRA_CALLER_NAME) ?: getString(R.string.notif_incoming_call_title)
+        val callerNumber = intent.getStringExtra(EXTRA_CALLER_NUMBER) ?: getString(R.string.notif_incoming_call_text)
+        val callId = intent.getStringExtra(EXTRA_CALL_ID)
 
         binding.tvCallerName.text = callerName
         binding.tvCallerNumber.text = callerNumber
+
+        binding.btnRejectCall.setOnClickListener {
+            val payload = CallPayload(status = CallPayload.STATUS_REJECT, callId = callId)
+            val code = SecurePrefs.getPairingCode(this)
+            val endpoint = CloudConfig.resolve(this)
+            val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
+            val txIp = ReceiverService.lastTransmitterIp
+            val cmdPort = prefs.getInt("transmitter_cmd_port", 8081)
+            Thread {
+                if (!txIp.isNullOrBlank() && code.isNotBlank()) {
+                    SecureTransport.send(txIp, cmdPort, payload, code, 2500)
+                }
+                if (code.isNotBlank()) {
+                    CloudMirrorManager.publishOnce(code, payload, endpoint)
+                }
+            }.start()
+            AppLogger.i(this, "CallAlert", "Sent remote REJECT (${callId ?: "legacy"})")
+            val stopIntent = Intent(this, ReceiverService::class.java).apply {
+                action = ReceiverService.ACTION_DISMISS
+            }
+            startService(stopIntent)
+            finish()
+        }
 
         binding.btnDismissCall.setOnClickListener {
             val stopIntent = Intent(this, ReceiverService::class.java).apply {

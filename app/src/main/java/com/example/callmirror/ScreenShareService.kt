@@ -64,15 +64,20 @@ class ScreenShareService : Service() {
         private const val LOCAL_INTERVAL_MS = 300L
         private const val LOCAL_HEARTBEAT_MS = 2000L
 
-        // Cloud limits (ntfy.sh): ~1 request / 5 s, 100 MB stored per visitor for 3 h -> keep files small & rare.
-        private const val CLOUD_LONG_SIDE = 720
-        private const val CLOUD_JPEG_QUALITY = 45
-        private const val CLOUD_BASE_INTERVAL_MS = 10_000L
-        private const val CLOUD_MAX_INTERVAL_MS = 60_000L
-        private const val CLOUD_HEARTBEAT_MS = 20_000L
+        // Free ntfy.sh limits: ~1 req / 5 s, 100 MB stored per visitor for 3 h (~33 MB/h ceiling).
+        // Tuned profile (640px, q=38, 15s interval, <=120 KB cap, static-frame skip) stays ~14-24 MB/h max.
+        private const val CLOUD_LONG_SIDE = 640
+        private const val CLOUD_JPEG_QUALITY = 38
+        private const val CLOUD_MIN_JPEG_QUALITY = 20
+        private const val CLOUD_MAX_BYTES = 120 * 1024
+        private const val CLOUD_BASE_INTERVAL_MS = 15_000L
+        private const val CLOUD_MAX_INTERVAL_MS = 90_000L
+        private const val CLOUD_HEARTBEAT_MS = 45_000L
 
         @Volatile var isRunning = false
         @Volatile var isCloudMode = false
+        @Volatile var cloudFramesSent = 0L
+        @Volatile var cloudBytesSent = 0L
     }
 
     private var projection: MediaProjection? = null
@@ -87,6 +92,7 @@ class ScreenShareService : Service() {
     @Volatile private var seq = 0
     @Volatile private var lastSentAt = 0L
     @Volatile private var cloudInterval = CLOUD_BASE_INTERVAL_MS
+    @Volatile private var lastUploadedHash: String? = null
     private val uploading = AtomicBoolean(false)
 
     private var lastCaptureAt = 0L
@@ -97,6 +103,15 @@ class ScreenShareService : Service() {
     private var height = 0
     private var code = ""
     private var cloudMode = false
+
+    private val screenOffReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                lastJpeg = null
+                AppLogger.i(context, TAG, "Screen turned off; cleared last cached frame")
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -111,7 +126,7 @@ class ScreenShareService : Service() {
         }
 
         val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
-        code = prefs.getString("cloud_pairing_code", "") ?: ""
+        code = SecurePrefs.getPairingCode(this)
         cloudMode = intent?.getStringExtra(EXTRA_MODE) == MODE_CLOUD
         val target = intent?.getStringExtra(EXTRA_TARGET)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
@@ -146,6 +161,9 @@ class ScreenShareService : Service() {
             setupCapture(proj, h)
             isCloudMode = cloudMode
             isRunning = true
+            runCatching {
+                registerReceiver(screenOffReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+            }
             h.postDelayed(heartbeat, heartbeatPeriod())
             if (!cloudMode && target != null) startConnectionLoop(target)
         } catch (e: Exception) {
@@ -239,11 +257,20 @@ class ScreenShareService : Service() {
             val bmp = if (rowPadding == 0) full else Bitmap.createBitmap(full, 0, 0, width, height).also { full.recycle() }
 
             val baos = ByteArrayOutputStream(64 * 1024)
-            bmp.compress(Bitmap.CompressFormat.JPEG, if (cloudMode) CLOUD_JPEG_QUALITY else LOCAL_JPEG_QUALITY, baos)
+            var quality = if (cloudMode) CLOUD_JPEG_QUALITY else LOCAL_JPEG_QUALITY
+            bmp.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+            if (cloudMode) {
+                // Step down JPEG quality if a busy frame exceeds free-tier budget (120 KB).
+                while (baos.size() > CLOUD_MAX_BYTES && quality > CLOUD_MIN_JPEG_QUALITY) {
+                    quality = (quality - 8).coerceAtLeast(CLOUD_MIN_JPEG_QUALITY)
+                    baos.reset()
+                    bmp.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+                }
+            }
             bmp.recycle()
             val jpeg = baos.toByteArray()
             lastJpeg = jpeg
-            dispatch(jpeg)
+            dispatch(jpeg, isHeartbeat = false)
         } catch (e: Exception) {
             Log.e(TAG, "Frame capture failed")
         } finally {
@@ -251,8 +278,8 @@ class ScreenShareService : Service() {
         }
     }
 
-    private fun dispatch(jpeg: ByteArray) {
-        if (cloudMode) uploadCloud(jpeg) else sendFrame(jpeg)
+    private fun dispatch(jpeg: ByteArray, isHeartbeat: Boolean = false) {
+        if (cloudMode) uploadCloud(jpeg, isHeartbeat) else sendFrame(jpeg)
     }
 
     private fun sendFrame(jpeg: ByteArray) {
@@ -265,8 +292,14 @@ class ScreenShareService : Service() {
         }
     }
 
-    private fun uploadCloud(jpeg: ByteArray) {
+    private fun uploadCloud(jpeg: ByteArray, isHeartbeat: Boolean) {
         if (!uploading.compareAndSet(false, true)) return
+        val hash = sha256Short(jpeg)
+        if (!isHeartbeat && hash == lastUploadedHash) {
+            // Static screen: save free-tier quota until next heartbeat or visual change.
+            uploading.set(false)
+            return
+        }
         val frameSeq = (System.currentTimeMillis() / 1000).toInt()
         val c = code
         scope.launch {
@@ -274,17 +307,23 @@ class ScreenShareService : Service() {
                 val status = CloudScreen.upload(c, jpeg, frameSeq)
                 if (status in 200..299) {
                     lastSentAt = SystemClock.elapsedRealtime()
-                    // Slowly speed back up after a back-off.
+                    lastUploadedHash = hash
+                    cloudFramesSent++
+                    cloudBytesSent += jpeg.size
                     cloudInterval = Math.max(CLOUD_BASE_INTERVAL_MS, cloudInterval - 5000L)
                 } else if (status == 413 || status == 429 || status == 507) {
-                    // Relay says "too much": slow down.
                     cloudInterval = Math.min(CLOUD_MAX_INTERVAL_MS, cloudInterval * 2)
-                    Log.w(TAG, "Cloud relay limit hit, slowing down")
+                    AppLogger.w(this@ScreenShareService, TAG, "Cloud limit HTTP $status; interval=${cloudInterval / 1000}s")
                 }
             } finally {
                 uploading.set(false)
             }
         }
+    }
+
+    private fun sha256Short(bytes: ByteArray): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.take(8).joinToString("") { "%02x".format(it) }
     }
 
     private fun heartbeatPeriod(): Long = if (cloudMode) CLOUD_HEARTBEAT_MS else LOCAL_HEARTBEAT_MS
@@ -296,7 +335,7 @@ class ScreenShareService : Service() {
             val period = heartbeatPeriod()
             val ready = cloudMode || out != null
             if (ready && jpeg != null && SystemClock.elapsedRealtime() - lastSentAt >= period) {
-                dispatch(jpeg)
+                dispatch(jpeg, isHeartbeat = true)
             }
             handler?.postDelayed(this, if (cloudMode) 5000L else period)
         }
@@ -332,6 +371,7 @@ class ScreenShareService : Service() {
     override fun onDestroy() {
         isRunning = false
         isCloudMode = false
+        runCatching { unregisterReceiver(screenOffReceiver) }
         scope.cancel()
         handler?.removeCallbacksAndMessages(null)
         try { heldImage?.close() } catch (ignored: Exception) {}
@@ -344,6 +384,7 @@ class ScreenShareService : Service() {
         virtualDisplay = null
         imageReader = null
         projection = null
+        lastJpeg = null
         super.onDestroy()
     }
 }

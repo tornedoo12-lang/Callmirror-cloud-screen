@@ -40,46 +40,33 @@ class CallStateReceiver : BroadcastReceiver() {
                 val currentMode = prefs.getInt("app_mode", 0)
                 val isTransmitterMode = currentMode == 0 || (currentMode == 2 && prefs.getInt("cloud_role", 0) == 0)
                 val receiverIp = prefs.getString("receiver_ip", "") ?: ""
-                val receiverPort = prefs.getInt("receiver_port", 8080)
-                val pairingCode = prefs.getString("cloud_pairing_code", "") ?: ""
-                val cloudEnabled = prefs.getBoolean("enable_cloud_transmit", true)
+                val pairingCode = SecurePrefs.getPairingCode(context)
 
                 if (isTransmitterMode && (receiverIp.isNotBlank() || pairingCode.isNotBlank())) {
                     val pendingResult = goAsync()
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
-                            when (stateStr) {
-                                TelephonyManager.EXTRA_STATE_RINGING -> {
-                                    var callerName: String? = null
-                                    if (!incomingNumber.isNullOrBlank()) {
-                                        callerName = ContactUtils.getContactName(context, incomingNumber)
-                                    }
-                                    val payload = CallPayload(
-                                        status = CallPayload.STATUS_RINGING,
-                                        number = incomingNumber ?: "Unknown",
-                                        name = callerName ?: "Unknown Caller"
-                                    )
-                                    if (receiverIp.isNotBlank()) {
-                                        receiverIp.split("[,;\\s]+".toRegex()).filter { it.isNotBlank() }.distinct().take(4).forEach { ip ->
-                                            SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000)
-                                        }
-                                    }
-                                    if (cloudEnabled && pairingCode.isNotBlank()) {
-                                        CloudMirrorManager.publishOnce(pairingCode, payload)
-                                    }
+                            val transition = stateMachine.onStateChanged(stateStr) ?: return@launch
+                            val payload = if (transition.status == CallPayload.STATUS_RINGING) {
+                                val callerName = if (!incomingNumber.isNullOrBlank()) {
+                                    ContactUtils.getContactName(context, incomingNumber)
+                                } else {
+                                    null
                                 }
-                                TelephonyManager.EXTRA_STATE_OFFHOOK, TelephonyManager.EXTRA_STATE_IDLE -> {
-                                    val payload = CallPayload(status = CallPayload.STATUS_ENDED)
-                                    if (receiverIp.isNotBlank()) {
-                                        receiverIp.split("[,;\\s]+".toRegex()).filter { it.isNotBlank() }.distinct().take(4).forEach { ip ->
-                                            SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000)
-                                        }
-                                    }
-                                    if (cloudEnabled && pairingCode.isNotBlank()) {
-                                        CloudMirrorManager.publishOnce(pairingCode, payload)
-                                    }
-                                }
+                                CallPayload(
+                                    status = CallPayload.STATUS_RINGING,
+                                    number = incomingNumber ?: "Unknown",
+                                    name = callerName ?: "Unknown Caller",
+                                    callId = transition.callId
+                                )
+                            } else {
+                                CallPayload(
+                                    status = transition.status,
+                                    callId = transition.callId
+                                )
                             }
+
+                            MessageDispatcher.enqueueAndSchedule(context, payload)
                         } catch (e: Exception) {
                             Log.e(TAG, "Direct send failed: ${e.message}")
                         } finally {
@@ -93,5 +80,6 @@ class CallStateReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "CallStateReceiver"
+        private val stateMachine = CallStateMachine()
     }
 }

@@ -49,14 +49,14 @@ class ArchiveActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val title = TextView(this).apply {
-            text = "📂 Archive"
+            text = getString(R.string.archive_title)
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(color(R.color.text_primary))
         }
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val btnClear = Button(this).apply {
-            text = "Clear all"
+            text = getString(R.string.archive_clear_all)
             isAllCaps = false
             setTextColor(color(R.color.white))
             backgroundTintList = ContextCompat.getColorStateList(this@ArchiveActivity, R.color.accent_red)
@@ -69,9 +69,9 @@ class ArchiveActivity : AppCompatActivity() {
         val filters = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        btnAll = filterButton("All") { setFilter(null) }
-        btnCalls = filterButton("📞 Calls") { setFilter(ArchiveDb.TYPE_CALL) }
-        btnNotifs = filterButton("💬 Notifications") { setFilter(ArchiveDb.TYPE_NOTIFICATION) }
+        btnAll = filterButton(getString(R.string.archive_filter_all)) { setFilter(null) }
+        btnCalls = filterButton(getString(R.string.archive_filter_calls)) { setFilter(ArchiveDb.TYPE_CALL) }
+        btnNotifs = filterButton(getString(R.string.archive_filter_notifs)) { setFilter(ArchiveDb.TYPE_NOTIFICATION) }
         listOf(btnAll, btnCalls, btnNotifs).forEach {
             filters.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 setMargins(dp(3), dp(8), dp(3), dp(8))
@@ -80,7 +80,7 @@ class ArchiveActivity : AppCompatActivity() {
         root.addView(filters)
 
         val hint = TextView(this).apply {
-            text = "Long-press an item to delete it. Data stays only on this phone."
+            text = getString(R.string.archive_hint)
             textSize = 12f
             setTextColor(color(R.color.text_secondary))
         }
@@ -94,7 +94,7 @@ class ArchiveActivity : AppCompatActivity() {
             clipToPadding = false
         }
         emptyView = TextView(this).apply {
-            text = "No archived items yet"
+            text = getString(R.string.archive_empty)
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(color(R.color.text_secondary))

@@ -11,13 +11,22 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.example.callmirror.databinding.ActivityMainBinding
 import com.google.android.material.tabs.TabLayout
+import com.google.zxing.BarcodeFormat
+import com.journeyapps.barcodescanner.BarcodeEncoder
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,6 +39,18 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingScreenMode = ScreenShareService.MODE_LOCAL
 
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchQrScanner()
+        else Toast.makeText(this, getString(R.string.camera_permission_needed), Toast.LENGTH_LONG).show()
+    }
+
+    private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
+        val contents = result.contents ?: return@registerForActivityResult
+        handleScannedQr(contents)
+    }
+
     private val screenCaptureLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -38,7 +59,7 @@ class MainActivity : AppCompatActivity() {
             val isCloud = pendingScreenMode == ScreenShareService.MODE_CLOUD
             val ip = getCombinedIps().split("[,;\\s]+".toRegex()).firstOrNull { it.isNotBlank() }
             if (!isCloud && ip.isNullOrBlank()) {
-                Toast.makeText(this, "Enter the Receiver IP first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_enter_ip_or_cloud), Toast.LENGTH_SHORT).show()
             } else {
                 val svc = Intent(this, ScreenShareService::class.java).apply {
                     putExtra(ScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
@@ -48,15 +69,15 @@ class MainActivity : AppCompatActivity() {
                 }
                 ContextCompat.startForegroundService(this, svc)
                 val msg = if (isCloud) {
-                    "Cloud sharing started (a snapshot every ~10 s). Open 'View Transmitter Screen' on the Receiver."
+                    getString(R.string.toast_screen_share_started_cloud)
                 } else {
-                    "Screen sharing started. Open 'View Transmitter Screen' on the Receiver."
+                    getString(R.string.toast_screen_share_started_local)
                 }
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 binding.root.postDelayed({ updateScreenShareButton() }, 700)
             }
         } else {
-            Toast.makeText(this, "Screen sharing cancelled", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_screen_share_cancelled), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -81,10 +102,10 @@ class MainActivity : AppCompatActivity() {
     ) { permissions ->
         val allGranted = permissions.entries.all { it.value }
         if (allGranted) {
-            Toast.makeText(this, "Permissions granted!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_perms_granted), Toast.LENGTH_SHORT).show()
             updateUiState()
         } else {
-            Toast.makeText(this, "Required permissions not granted.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_perms_missing), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -132,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 if (!requireStrongCode()) return@setOnClickListener
                 if (getCombinedIps().isBlank()) {
-                    Toast.makeText(this, "Wi-Fi sharing needs the Receiver IP. For internet use 'Share Screen via Cloud'.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.toast_screen_share_ip), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 saveInputs()
@@ -161,6 +182,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnOpenArchive.setOnClickListener {
             startActivity(Intent(this, ArchiveActivity::class.java))
+        }
+
+        binding.btnOpenLog.setOnClickListener {
+            startActivity(Intent(this, LogActivity::class.java))
         }
 
         binding.switchArchive.setOnCheckedChangeListener { _, isChecked ->
@@ -212,7 +237,7 @@ class MainActivity : AppCompatActivity() {
             binding.etPairingCode.setText(newCode)
             binding.etReceiverCloudCode.setText(newCode)
             saveInputs()
-            Toast.makeText(this, "Secure code generated. Copy it to your other device(s).", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_code_generated), Toast.LENGTH_LONG).show()
         }
 
         binding.btnCopyCode.setOnClickListener {
@@ -221,16 +246,35 @@ class MainActivity : AppCompatActivity() {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 val clip = android.content.ClipData.newPlainText("CallMirror Code", code)
                 clipboard.setPrimaryClip(clip)
-                Toast.makeText(this, "Code copied to clipboard!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.toast_code_copied), Toast.LENGTH_SHORT).show()
             }
+        }
+
+        binding.btnShowPairingQr.setOnClickListener {
+            showPairingQrDialog()
+        }
+
+        binding.btnScanPairingQr.setOnClickListener {
+            val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+            if (granted) launchQrScanner()
+            else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+
+        binding.btnDiscoverReceivers.setOnClickListener {
+            startMdnsDiscovery()
+        }
+
+        binding.btnAdvancedSettings.setOnClickListener {
+            showAdvancedSettingsDialog()
         }
     }
 
     private fun loadSavedPreferences() {
         val detectedClientIp = NetworkUtils.getConnectedHotspotClientIp()
-        val savedIp = prefs.getString(PREFS_KEY_RECEIVER_IP, null) ?: detectedClientIp ?: "10.48.54.3"
+        val savedIp = prefs.getString(PREFS_KEY_RECEIVER_IP, null) ?: detectedClientIp ?: ""
         val savedPort = prefs.getInt(PREFS_KEY_RECEIVER_PORT, 8080)
-        
+
         // Split saved IP string across the 4 fields
         val ipList = savedIp.split("[,;\\s]+".toRegex()).filter { it.isNotBlank() }
         binding.etIpAddress1.setText(ipList.getOrNull(0) ?: savedIp)
@@ -240,7 +284,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.etPort.setText(savedPort.toString())
 
-        val savedCode = prefs.getString(PREFS_KEY_PAIRING_CODE, "")
+        val savedCode = SecurePrefs.getPairingCode(this)
         binding.etPairingCode.setText(savedCode)
 
         val enableCloudTransmit = prefs.getBoolean("enable_cloud_transmit", true)
@@ -261,9 +305,9 @@ class MainActivity : AppCompatActivity() {
     private fun refreshLocalIp() {
         val localIp = NetworkUtils.getLocalIpAddress(this)
         if (localIp != null) {
-            binding.tvDeviceIp.text = "IP: $localIp"
+            binding.tvDeviceIp.text = getString(R.string.ip_label, localIp)
         } else {
-            binding.tvDeviceIp.text = "IP: Offline / AP Mode"
+            binding.tvDeviceIp.text = getString(R.string.ip_offline)
         }
     }
 
@@ -283,7 +327,7 @@ class MainActivity : AppCompatActivity() {
         val recCloudCode = binding.etReceiverCloudCode.text.toString().trim().uppercase()
 
         val editor = prefs.edit()
-        editor.putString(PREFS_KEY_PAIRING_CODE, code)
+        SecurePrefs.setPairingCode(this, code)
         editor.putString("receiver_cloud_code", recCloudCode.ifBlank { code })
         editor.putBoolean("enable_cloud_transmit", binding.switchEnableCloudTransmit.isChecked)
         editor.putBoolean("enable_receiver_cloud", binding.switchEnableCloudReceive.isChecked)
@@ -302,8 +346,8 @@ class MainActivity : AppCompatActivity() {
 
         when (currentMode) {
             MODE_TRANSMITTER -> {
-                binding.tvModeHeader.text = "Transmitter Mode (Hotspot Phone)"
-                binding.tvModeDescription.text = "Runs on your hotspot phone. Detects incoming calls & WhatsApp and mirrors them to up to 4 receivers locally and/or over Cloud."
+                binding.tvModeHeader.text = getString(R.string.tx_mode_header)
+                binding.tvModeDescription.text = getString(R.string.tx_mode_desc)
                 binding.tilIpAddress.visibility = View.VISIBLE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.VISIBLE
@@ -316,21 +360,21 @@ class MainActivity : AppCompatActivity() {
                 val isRunning = TransmitterService.isRunning
                 if (isRunning) {
                     binding.viewStatusDot.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_green)
-                    binding.tvStatusTitle.text = "Transmitter Service Active"
-                    binding.tvStatusSubtitle.text = "Forwarding calls & notifications (Hotspot & Cloud)"
-                    binding.btnToggleService.text = "Stop Transmitter Service"
+                    binding.tvStatusTitle.text = getString(R.string.tx_active_title)
+                    binding.tvStatusSubtitle.text = getString(R.string.tx_active_subtitle)
+                    binding.btnToggleService.text = getString(R.string.btn_stop_tx)
                     binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_red)
                 } else {
                     binding.viewStatusDot.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_amber)
-                    binding.tvStatusTitle.text = "Transmitter Stopped"
-                    binding.tvStatusSubtitle.text = "Press start to begin monitoring calls & messages"
-                    binding.btnToggleService.text = "Start Transmitter Service"
+                    binding.tvStatusTitle.text = getString(R.string.tx_stopped_title)
+                    binding.tvStatusSubtitle.text = getString(R.string.tx_stopped_subtitle)
+                    binding.btnToggleService.text = getString(R.string.btn_start_tx)
                     binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.purple_500)
                 }
             }
             MODE_RECEIVER -> {
-                binding.tvModeHeader.text = "Receiver Mode (Primary Phone / Tablet)"
-                binding.tvModeDescription.text = "Runs on your primary phone or tablet. Listens for incoming calls from hotspot and/or Cloud with full-screen overlay."
+                binding.tvModeHeader.text = getString(R.string.rx_mode_header)
+                binding.tvModeDescription.text = getString(R.string.rx_mode_desc)
                 binding.tilIpAddress.visibility = View.GONE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.GONE
@@ -348,16 +392,20 @@ class MainActivity : AppCompatActivity() {
                 val listenPort = prefs.getInt(PREFS_KEY_LISTEN_PORT, 8080)
                 if (isRunning) {
                     binding.viewStatusDot.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_green)
-                    binding.tvStatusTitle.text = "Receiver Service Active"
+                    binding.tvStatusTitle.text = getString(R.string.rx_active_title)
                     val isCloudActive = prefs.getBoolean("enable_receiver_cloud", false)
-                    binding.tvStatusSubtitle.text = if (isCloudActive) "Listening on port $listenPort & Cloud" else "Listening on port $listenPort"
-                    binding.btnToggleService.text = "Stop Receiver Service"
+                    binding.tvStatusSubtitle.text = if (isCloudActive) {
+                        getString(R.string.rx_active_subtitle_cloud, listenPort)
+                    } else {
+                        getString(R.string.rx_active_subtitle_local, listenPort)
+                    }
+                    binding.btnToggleService.text = getString(R.string.btn_stop_rx)
                     binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_red)
                 } else {
                     binding.viewStatusDot.backgroundTintList = ContextCompat.getColorStateList(this, R.color.accent_amber)
-                    binding.tvStatusTitle.text = "Receiver Stopped"
-                    binding.tvStatusSubtitle.text = "Press start to begin listening"
-                    binding.btnToggleService.text = "Start Receiver Service"
+                    binding.tvStatusTitle.text = getString(R.string.rx_stopped_title)
+                    binding.tvStatusSubtitle.text = getString(R.string.rx_stopped_subtitle)
+                    binding.btnToggleService.text = getString(R.string.btn_start_rx)
                     binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.purple_500)
                 }
             }
@@ -369,8 +417,8 @@ class MainActivity : AppCompatActivity() {
     private fun updateNotificationSyncUi() {
         val isTransmitter = currentMode == MODE_TRANSMITTER
         if (isTransmitter) {
-            binding.switchMirrorNotifications.text = "💬 Mirror Outgoing Notifications (WhatsApp, SMS)"
-            binding.tvNotificationSyncHint.text = "Forward incoming messages & notifications from this phone to receiver devices."
+            binding.switchMirrorNotifications.text = getString(R.string.switch_mirror_tx)
+            binding.tvNotificationSyncHint.text = getString(R.string.hint_mirror_tx)
 
             val hasNotificationAccess = isNotificationServiceEnabled()
             val isChecked = binding.switchMirrorNotifications.isChecked
@@ -380,8 +428,8 @@ class MainActivity : AppCompatActivity() {
                 binding.btnNotificationAccessPermission.visibility = View.GONE
             }
         } else {
-            binding.switchMirrorNotifications.text = "💬 Receive Mirrored App Notifications"
-            binding.tvNotificationSyncHint.text = "Show popup notifications when WhatsApp or SMS arrives on the primary phone."
+            binding.switchMirrorNotifications.text = getString(R.string.switch_mirror_rx)
+            binding.tvNotificationSyncHint.text = getString(R.string.hint_mirror_rx)
             binding.btnNotificationAccessPermission.visibility = View.GONE
         }
     }
@@ -395,8 +443,8 @@ class MainActivity : AppCompatActivity() {
     private fun updateScreenShareButton() {
         val running = ScreenShareService.isRunning
         val cloud = ScreenShareService.isCloudMode
-        binding.btnShareScreen.text = if (running && !cloud) "⏹ Stop Sharing My Screen" else "🖥️ Share My Screen to Receiver (Wi-Fi)"
-        binding.btnShareScreenCloud.text = if (running && cloud) "⏹ Stop Cloud Sharing" else "☁️ Share Screen via Cloud (slow snapshots)"
+        binding.btnShareScreen.text = if (running && !cloud) getString(R.string.btn_stop_share_screen) else getString(R.string.btn_share_screen)
+        binding.btnShareScreenCloud.text = if (running && cloud) getString(R.string.btn_stop_share_screen_cloud) else getString(R.string.btn_share_screen_cloud)
         binding.btnShareScreen.isEnabled = !(running && cloud)
         binding.btnShareScreenCloud.isEnabled = !(running && !cloud)
     }
@@ -411,7 +459,7 @@ class MainActivity : AppCompatActivity() {
         if (CryptoUtils.isStrongCode(currentCode())) return true
         Toast.makeText(
             this,
-            "Security code is required (at least ${CryptoUtils.MIN_CODE_LENGTH} letters/digits). Tap 'New Random Code' and use the same code on all devices.",
+            getString(R.string.toast_code_required, CryptoUtils.MIN_CODE_LENGTH),
             Toast.LENGTH_LONG
         ).show()
         return false
@@ -424,20 +472,24 @@ class MainActivity : AppCompatActivity() {
 
         if (currentMode == MODE_TRANSMITTER) {
             if (TransmitterService.isRunning) {
+                prefs.edit().putBoolean("service_auto_start", false).apply()
                 val intent = Intent(this, TransmitterService::class.java).apply {
                     action = TransmitterService.ACTION_STOP
                 }
                 startService(intent)
             } else {
+                prefs.edit().putBoolean("service_auto_start", true).apply()
                 checkAndRequestTransmitterPermissions()
             }
         } else {
             if (ReceiverService.isRunning) {
+                prefs.edit().putBoolean("service_auto_start", false).apply()
                 val intent = Intent(this, ReceiverService::class.java).apply {
                     action = ReceiverService.ACTION_STOP
                 }
                 startService(intent)
             } else {
+                prefs.edit().putBoolean("service_auto_start", true).apply()
                 checkAndRequestReceiverPermissions()
             }
         }
@@ -470,7 +522,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (binding.switchMirrorNotifications.isChecked && !isNotificationServiceEnabled()) {
-            Toast.makeText(this, "Please grant 'Notification Access' to mirror notifications", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_notif_access_needed), Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             return
         }
@@ -479,7 +531,7 @@ class MainActivity : AppCompatActivity() {
             action = TransmitterService.ACTION_START
         }
         ContextCompat.startForegroundService(this, intent)
-        Toast.makeText(this, "Transmitter service started", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_tx_started), Toast.LENGTH_SHORT).show()
     }
 
     private fun checkAndRequestReceiverPermissions() {
@@ -499,7 +551,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Please grant 'Draw over other apps' overlay permission", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.toast_overlay_needed), Toast.LENGTH_LONG).show()
             val intent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:$packageName")
@@ -508,11 +560,108 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            if (nm != null && !nm.canUseFullScreenIntent()) {
+                Toast.makeText(this, getString(R.string.fullscreen_intent_prompt), Toast.LENGTH_LONG).show()
+                AppLogger.w(this, "Perms", "Full-screen intent permission not granted on Android 14+")
+                val fsiIntent = Intent(
+                    Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:$packageName")
+                )
+                runCatching { startActivity(fsiIntent) }
+            }
+        }
+
         val intent = Intent(this, ReceiverService::class.java).apply {
             action = ReceiverService.ACTION_START
         }
         ContextCompat.startForegroundService(this, intent)
-        Toast.makeText(this, "Receiver service started", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_rx_started), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showPairingQrDialog() {
+        var code = binding.etPairingCode.text.toString().trim().uppercase()
+        if (!CryptoUtils.isStrongCode(code)) {
+            code = CryptoUtils.generateStrongCode()
+            binding.etPairingCode.setText(code)
+            binding.etReceiverCloudCode.setText(code)
+        }
+        saveInputs()
+        val localIp = NetworkUtils.getLocalIpAddress(this)
+        val port = binding.etPort.text.toString().trim().toIntOrNull() ?: 8080
+        val uri = QrPairingCodec.encode(code = code, ip = localIp, port = port)
+        val parsed = QrPairingCodec.decode(uri) ?: return
+
+        try {
+            val bitmap = BarcodeEncoder().encodeBitmap(uri, BarcodeFormat.QR_CODE, 640, 640)
+            val container = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(48, 32, 48, 24)
+            }
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                adjustViewBounds = true
+            }
+            val desc = TextView(this).apply {
+                text = getString(R.string.qr_dialog_desc, parsed.shortConfirmCode())
+                gravity = Gravity.CENTER
+                setPadding(0, 24, 0, 0)
+            }
+            container.addView(image)
+            container.addView(desc)
+
+            AppLogger.i(this, "QR", "Displayed pairing QR code")
+            AlertDialog.Builder(this)
+                .setTitle(R.string.qr_dialog_title)
+                .setView(container)
+                .setPositiveButton(R.string.btn_close, null)
+                .show()
+        } catch (e: Exception) {
+            AppLogger.e(this, "QR", "Failed to render QR bitmap")
+            Toast.makeText(this, getString(R.string.qr_generate_error), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun launchQrScanner() {
+        val options = ScanOptions().apply {
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt(getString(R.string.qr_scan_prompt))
+            setBeepEnabled(true)
+            setOrientationLocked(false)
+        }
+        qrScanLauncher.launch(options)
+    }
+
+    private fun handleScannedQr(raw: String) {
+        val parsed = QrPairingCodec.decode(raw)
+        if (parsed == null) {
+            AppLogger.w(this, "QR", "Rejected invalid or expired QR code")
+            Toast.makeText(this, getString(R.string.qr_invalid_or_expired), Toast.LENGTH_LONG).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.qr_confirm_title)
+            .setMessage(getString(R.string.qr_confirm_message, parsed.shortConfirmCode()))
+            .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
+                binding.etPairingCode.setText(parsed.code)
+                binding.etReceiverCloudCode.setText(parsed.code)
+                binding.etPort.setText(parsed.port.toString())
+                if (!parsed.ip.isNullOrBlank()) {
+                    binding.etIpAddress1.setText(parsed.ip)
+                }
+                SecurePrefs.setPairingCode(this, parsed.code)
+                prefs.edit()
+                    .putString("receiver_cloud_code", parsed.code)
+                    .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
+                    .apply()
+                AppLogger.i(this, "QR", "Pairing completed via QR")
+                Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
     }
 
     private fun sendTestCallSignal() {
@@ -534,20 +683,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (targetIps.isEmpty() && !isCloudEnabled) {
-            Toast.makeText(this, "Enter Receiver IP or enable Cloud", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.toast_enter_ip_or_cloud), Toast.LENGTH_SHORT).show()
             return
         }
 
         val destinations = mutableListOf<String>()
         if (targetIps.isNotEmpty()) destinations.add(targetIps.joinToString(", "))
         if (isCloudEnabled) destinations.add("Cloud")
-        Toast.makeText(this, "Testing: ${destinations.joinToString(" + ")}...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.toast_testing, destinations.joinToString(" + ")), Toast.LENGTH_SHORT).show()
 
         CoroutineScope(Dispatchers.IO).launch {
+            val testCallId = "test-${System.currentTimeMillis() % 100000}"
             val payload = CallPayload(
                 status = CallPayload.STATUS_RINGING,
                 number = "+1 (555) 019-2834",
-                name = "CallMirror Test Call"
+                name = "CallMirror Test Call",
+                callId = testCallId
             )
 
             var anySuccess = false
@@ -555,7 +706,7 @@ class MainActivity : AppCompatActivity() {
 
             if (isCloudEnabled) {
                 if (CloudMirrorManager.publishOnce(pairingCode, payload)) anySuccess = true
-                else lastError = "Cloud publish failed"
+                else lastError = getString(R.string.err_cloud_publish)
             }
 
             targetIps.forEach { ip ->
@@ -566,13 +717,115 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            if (anySuccess) {
+                AppLogger.i(this@MainActivity, "Test", "Test ringing signal sent ($testCallId)")
+                kotlinx.coroutines.delay(10_000L)
+                val endPayload = CallPayload(status = CallPayload.STATUS_ENDED, callId = testCallId)
+                if (isCloudEnabled) CloudMirrorManager.publishOnce(pairingCode, endPayload)
+                targetIps.forEach { ip -> SecureTransport.send(ip, port, endPayload, pairingCode) }
+                AppLogger.i(this@MainActivity, "Test", "Test call auto-ended ($testCallId)")
+            } else {
+                AppLogger.w(this@MainActivity, "Test", "Test signal failed: $lastError")
+            }
+
             runOnUiThread {
                 if (anySuccess) {
-                    Toast.makeText(this@MainActivity, "Encrypted test signal sent 🚀", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.test_signal_sent), Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(this@MainActivity, "Failed: $lastError", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, getString(R.string.toast_failed, lastError), Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    private var discoveryManager: DiscoveryManager? = null
+
+    private fun startMdnsDiscovery() {
+        val dm = discoveryManager ?: DiscoveryManager(applicationContext).also { discoveryManager = it }
+        Toast.makeText(this, getString(R.string.mdns_searching), Toast.LENGTH_SHORT).show()
+        var found = false
+        dm.discoverReceivers { host, port, name ->
+            if (found) return@discoverReceivers
+            found = true
+            runOnUiThread {
+                dm.stopDiscovery()
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.mdns_found_title)
+                    .setMessage("$name\n$host:$port")
+                    .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
+                        binding.etIpAddress1.setText(host)
+                        binding.etPort.setText(port.toString())
+                        saveInputs()
+                        Toast.makeText(this, getString(R.string.mdns_applied, host, port), Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton(R.string.qr_confirm_cancel, null)
+                    .show()
+            }
+        }
+        binding.root.postDelayed({
+            if (!found) {
+                dm.stopDiscovery()
+                Toast.makeText(this, getString(R.string.mdns_none), Toast.LENGTH_LONG).show()
+            }
+        }, 6_000L)
+    }
+
+    private fun showAdvancedSettingsDialog() {
+        val current = CloudConfig.resolve(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 12)
+        }
+        val etUrl = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_ntfy_url_hint)
+            setText(if (current.httpBase == CloudConfig.DEFAULT_HTTP_BASE) "" else current.httpBase)
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val etToken = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_ntfy_token_hint)
+            setText(current.bearerToken ?: "")
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val swQuiet = android.widget.CheckBox(this).apply {
+            text = getString(R.string.settings_quiet_hours)
+            isChecked = prefs.getBoolean("notif_quiet_enabled", false)
+        }
+        val existingBlock = prefs.getStringSet("notif_blocklist", emptySet()) ?: emptySet()
+        val etBlock = android.widget.EditText(this).apply {
+            hint = getString(R.string.settings_blocklist_hint)
+            setText(existingBlock.joinToString(", "))
+        }
+        container.addView(etUrl)
+        container.addView(etToken)
+        container.addView(swQuiet)
+        container.addView(etBlock)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_title)
+            .setView(container)
+            .setPositiveButton(R.string.btn_save) { _, _ ->
+                if (!CloudConfig.saveCustomServer(this, etUrl.text.toString(), etToken.text.toString())) {
+                    Toast.makeText(this, getString(R.string.settings_invalid_url), Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                val blocked = etBlock.text.toString()
+                    .split("[,;\\s]+".toRegex())
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+                prefs.edit()
+                    .putBoolean("notif_quiet_enabled", swQuiet.isChecked)
+                    .putStringSet("notif_blocklist", blocked)
+                    .apply()
+                AppLogger.i(this, "Settings", "Updated cloud server and notification filter settings")
+                Toast.makeText(this, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
+    }
+
+    override fun onDestroy() {
+        discoveryManager?.stopDiscovery()
+        super.onDestroy()
     }
 }

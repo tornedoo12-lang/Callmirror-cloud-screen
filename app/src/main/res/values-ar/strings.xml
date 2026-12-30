@@ -1,0 +1,173 @@
+<resources>
+    <string name="app_name">CallMirror</string>
+    <string name="app_subtitle">عكس المكالمات الواردة فورًا عبر الواي فاي / الهوتسبوت</string>
+    <string name="status_stopped">الخدمة متوقفة</string>
+    <string name="status_active">الخدمة نشطة وجاهزة</string>
+    <string name="status_listening">بانتظار المكالمات…</string>
+    <string name="status_incoming">تنبيه مكالمة واردة</string>
+    <string name="status_inactive_title">الخدمة غير نشطة</string>
+    <string name="status_inactive_subtitle">اختر الوضع وشغّل الخدمة للبدء</string>
+    <string name="ip_offline">IP: غير متصل / وضع نقطة اتصال</string>
+    <string name="ip_label">IP: %1$s</string>
+
+    <string name="tab_transmitter">الإرسال (هاتف الشريحة)</string>
+    <string name="tab_receiver">الاستقبال (الجهاز الأساسي)</string>
+
+    <string name="tx_mode_header">وضع الإرسال (هاتف الشريحة / الهوتسبوت)</string>
+    <string name="tx_mode_desc">يعمل على هاتف الشريحة. يلتقط المكالمات الواردة وواتساب ويعكسها حتى 4 أجهزة استقبال محليًا أو عبر السحابة.</string>
+    <string name="rx_mode_header">وضع الاستقبال (الهاتف الأساسي / التابلت)</string>
+    <string name="rx_mode_desc">يعمل على هاتفك الأساسي أو التابلت. يستقبل المكالمات الواردة من الهوتسبوت أو السحابة مع تنبيه كامل الشاشة.</string>
+
+    <string name="tx_active_title">خدمة الإرسال نشطة</string>
+    <string name="tx_active_subtitle">جارٍ تحويل المكالمات والإشعارات (محلي وسحابي)</string>
+    <string name="tx_stopped_title">الإرسال متوقف</string>
+    <string name="tx_stopped_subtitle">اضغط تشغيل لبدء مراقبة المكالمات والرسائل</string>
+    <string name="btn_start_tx">تشغيل خدمة الإرسال</string>
+    <string name="btn_stop_tx">إيقاف خدمة الإرسال</string>
+
+    <string name="rx_active_title">خدمة الاستقبال نشطة</string>
+    <string name="rx_active_subtitle_cloud">جارٍ الاستماع على المنفذ %1$d والسحابة</string>
+    <string name="rx_active_subtitle_local">جارٍ الاستماع على المنفذ %1$d</string>
+    <string name="rx_stopped_title">الاستقبال متوقف</string>
+    <string name="rx_stopped_subtitle">اضغط تشغيل لبدء الاستماع</string>
+    <string name="btn_start_rx">تشغيل خدمة الاستقبال</string>
+    <string name="btn_stop_rx">إيقاف خدمة الاستقبال</string>
+
+    <string name="cloud_transmit_toggle">🌐 الإرسال عبر السحابة (الإنترنت / 4G)</string>
+    <string name="cloud_transmit_hint">يسمح لأجهزة الاستقبال بتلقي المكالمات وتنبيهات واتساب من أي مكان في العالم.</string>
+    <string name="pairing_code_hint">كود الأمان (واي فاي + سحابة)</string>
+    <string name="pairing_code_helper">إلزامي. 12 حرفًا/رقمًا على الأقل. استخدم نفس الكود على كل الأجهزة.</string>
+    <string name="btn_generate_code">🎲 توليد كود عشوائي جديد</string>
+    <string name="btn_copy_code">📋 نسخ الكود</string>
+    <string name="btn_show_qr">📷 عرض باركود الاقتران (QR)</string>
+    <string name="btn_scan_qr">📷 مسح باركود الاقتران (QR)</string>
+    <string name="qr_dialog_title">باركود الاقتران (QR)</string>
+    <string name="qr_dialog_desc">امسحه من هاتف الاستقبال. صالح لمدة 5 دقائق.\nرمز التأكيد: %1$s</string>
+    <string name="qr_scan_prompt">وجّه الكاميرا إلى باركود هاتف الإرسال</string>
+    <string name="qr_confirm_title">تأكيد الاقتران</string>
+    <string name="qr_confirm_message">تأكد أن رمز التأكيد يطابق شاشة هاتف الإرسال:\n\n%1$s</string>
+    <string name="qr_confirm_accept">اقترن الآن</string>
+    <string name="qr_confirm_cancel">إلغاء</string>
+    <string name="qr_paired_success">تم الاقتران بنجاح! تم حفظ الكود مشفرًا.</string>
+    <string name="qr_invalid_or_expired">الباركود غير صالح أو منتهي الصلاحية. اعرض باركود جديدًا على هاتف الإرسال.</string>
+    <string name="qr_generate_error">تعذر إنشاء صورة الباركود</string>
+    <string name="camera_permission_needed">إذن الكاميرا مطلوب لمسح باركود الاقتران</string>
+
+    <string name="receivers_title">📱 أجهزة الاستقبال (حتى 4 أجهزة)</string>
+    <string name="receivers_desc">يتم عكس المكالمات وإشعارات واتساب في نفس الوقت لكل الأجهزة النشطة:</string>
+    <string name="receiver_1_hint">IP جهاز الاستقبال 1 (الأساسي)</string>
+    <string name="receiver_2_hint">IP جهاز الاستقبال 2 (اختياري)</string>
+    <string name="receiver_3_hint">IP جهاز الاستقبال 3 (اختياري)</string>
+    <string name="receiver_4_hint">IP جهاز الاستقبال 4 (اختياري)</string>
+    <string name="port_hint">المنفذ (الافتراضي: 8080)</string>
+
+    <string name="switch_sound">تشغيل نغمة الرنين عند التنبيه</string>
+    <string name="switch_vibration">اهتزاز عند التنبيه</string>
+    <string name="switch_cloud_receive">🌐 الاستقبال من السحابة بالتوازي أيضًا</string>
+    <string name="rx_code_hint">كود الأمان (نفس كود الإرسال)</string>
+    <string name="rx_code_helper">إلزامي للواي فاي والسحابة. امسح باركود QR أو الصق الكود من هاتف الإرسال.</string>
+    <string name="switch_archive">📂 حفظ المكالمات والإشعارات في الأرشيف</string>
+    <string name="btn_view_screen">🖥️ عرض شاشة هاتف الإرسال</string>
+    <string name="open_archive">📂 فتح الأرشيف</string>
+    <string name="btn_overlay_permission">منح إذن الظهور فوق التطبيقات</string>
+
+    <string name="switch_mirror_tx">💬 عكس إشعارات التطبيقات (واتساب، SMS)</string>
+    <string name="hint_mirror_tx">تحويل الرسائل والإشعارات الواردة من هذا الهاتف إلى أجهزة الاستقبال.</string>
+    <string name="switch_mirror_rx">💬 استقبال إشعارات التطبيقات المعكوسة</string>
+    <string name="hint_mirror_rx">عرض تنبيهات عند وصول رسائل واتساب أو SMS على هاتف الشريحة.</string>
+    <string name="btn_notification_access">منح إذن قراءة الإشعارات</string>
+
+    <string name="btn_test_mirror">إرسال إشارة رنين تجريبية 🚀</string>
+    <string name="btn_share_screen">🖥️ مشاركة شاشتي للمستقبل (واي فاي)</string>
+    <string name="btn_stop_share_screen">⏹ إيقاف مشاركة الشاشة</string>
+    <string name="btn_share_screen_cloud">☁️ مشاركة الشاشة عبر السحابة (لقطات)</string>
+    <string name="btn_stop_share_screen_cloud">⏹ إيقاف المشاركة السحابية</string>
+    <string name="bottom_network_hint">يجب أن يتطابق كود الأمان على الجهازين. الاتصال المحلي مشفّر.</string>
+
+    <string name="open_log">🧾 عرض سجل التشغيل (Log)</string>
+    <string name="log_title">سجل التشغيل (Log)</string>
+    <string name="log_subtitle">لا يتم تسجيل كود الاقتران أو أرقام المتصلين أو نصوص الإشعارات أبدًا.</string>
+    <string name="log_refresh">تحديث</string>
+    <string name="log_copy">نسخ</string>
+    <string name="log_clear">مسح</string>
+    <string name="log_empty">لا توجد أحداث مسجلة بعد.</string>
+    <string name="log_copied">تم نسخ السجل</string>
+    <string name="log_cleared">تم مسح السجل</string>
+
+    <string name="call_answered">تم الرد على المكالمة في هاتف الإرسال</string>
+    <string name="call_missed">مكالمة فائتة</string>
+    <string name="test_signal_sent">تم إرسال إشارة الاختبار المشفرة 🚀 (تنتهي تلقائيًا خلال 10 ثوانٍ)</string>
+    <string name="fullscreen_intent_prompt">يرجى السماح بإشعارات ملء الشاشة لعرض نافذة الرنين الكاملة</string>
+    <string name="ip_placeholder_hint">أدخل IP المستقبل (اختياري عند استخدام السحابة)</string>
+
+    <string name="toast_code_generated">تم توليد كود أمان قوي. انسخه أو اعرض الباركود (QR) للأجهزة الأخرى.</string>
+    <string name="toast_code_copied">تم نسخ الكود!</string>
+    <string name="toast_code_required">كود الأمان مطلوب (%1$d حرفًا/رقمًا على الأقل و4 أحرف مختلفة). اضغط «توليد كود عشوائي جديد».</string>
+    <string name="toast_tx_started">تم تشغيل خدمة الإرسال</string>
+    <string name="toast_rx_started">تم تشغيل خدمة الاستقبال</string>
+    <string name="toast_perms_granted">تم منح الصلاحيات!</string>
+    <string name="toast_perms_missing">لم يتم منح الصلاحيات المطلوبة.</string>
+    <string name="toast_enter_ip_or_cloud">أدخل IP المستقبل أو فعّل السحابة</string>
+    <string name="toast_overlay_needed">يرجى منح إذن الظهور فوق التطبيقات</string>
+    <string name="toast_notif_access_needed">يرجى منح إذن قراءة الإشعارات لعكس الإشعارات</string>
+    <string name="toast_screen_share_ip">مشاركة الواي فاي تحتاج IP المستقبل. للإنترنت استخدم المشاركة عبر السحابة.</string>
+    <string name="toast_screen_share_cancelled">تم إلغاء مشاركة الشاشة</string>
+    <string name="toast_screen_share_started_local">بدأت مشاركة الشاشة. افتح «عرض شاشة هاتف الإرسال» على المستقبل.</string>
+    <string name="toast_screen_share_started_cloud">بدأت المشاركة السحابية (لقطة كل ~10 ثوانٍ). افتح «عرض شاشة هاتف الإرسال» على المستقبل.</string>
+    <string name="toast_testing">جارٍ الاختبار: %1$s…</string>
+    <string name="toast_failed">فشل: %1$s</string>
+    <string name="btn_close">إغلاق</string>
+
+    <string name="notif_listener_label">مزامنة إشعارات CallMirror</string>
+    <string name="notif_tx_title">CallMirror: الإرسال نشط</string>
+    <string name="notif_tx_text">جارٍ مراقبة المكالمات الواردة (محلي وسحابي)…</string>
+    <string name="notif_tx_stop">إيقاف الخدمة</string>
+    <string name="channel_tx_name">خدمة الإرسال</string>
+    <string name="channel_tx_desc">تراقب المكالمات الواردة وتعكسها إلى جهاز الاستقبال</string>
+
+    <string name="notif_rx_title">CallMirror: الاستقبال نشط</string>
+    <string name="notif_rx_text">خادم الاستقبال يعمل على المنفذ %1$d</string>
+    <string name="notif_rx_stop">إيقاف الخادم</string>
+    <string name="channel_rx_name">خدمة الاستقبال</string>
+    <string name="channel_rx_desc">تبقي الخادم في وضع الاستماع للمكالمات الواردة</string>
+    <string name="channel_alert_name">تنبيهات المكالمات الواردة</string>
+    <string name="channel_alert_desc">تنبه عند وصول مكالمة واردة معكوسة</string>
+    <string name="notif_incoming_call_title">مكالمة واردة</string>
+    <string name="notif_incoming_call_text">مكالمة صوتية واردة</string>
+    <string name="notif_silence">إسكات</string>
+    <string name="err_cloud_publish">فشل الإرسال عبر السحابة</string>
+
+    <string name="delivery_status_header">حالة التسليم (Outbox)</string>
+    <string name="cloud_screen_usage_header">الشاشة السحابية: %1$d إطار (%2$d KB مرسل)</string>
+    <string name="btn_discover_mdns">🔎 اكتشاف جهاز الاستقبال تلقائيًا (mDNS)</string>
+    <string name="mdns_searching">جارٍ البحث على الشبكة المحلية…</string>
+    <string name="mdns_found_title">تم اكتشاف جهاز استقبال</string>
+    <string name="mdns_applied">تم تعبئة %1$s:%2$d</string>
+    <string name="mdns_none">لم يُكتشف جهاز بعد (تأكد من تشغيل الاستقبال أو أدخل IP يدويًا).</string>
+
+    <string name="btn_reject_remote">✕ رفض المكالمة</string>
+    <string name="btn_dismiss_alert">إسكات</string>
+    <string name="call_badge_incoming">📡 مكالمة واردة</string>
+    <string name="call_ringing_subtitle">هاتف الإرسال يرن الآن</string>
+
+    <string name="archive_title">📂 الأرشيف</string>
+    <string name="archive_clear_all">مسح الكل</string>
+    <string name="archive_filter_all">الكل</string>
+    <string name="archive_filter_calls">📞 المكالمات</string>
+    <string name="archive_filter_notifs">💬 الإشعارات</string>
+    <string name="archive_hint">اضغط مطولًا لحذف أي عنصر. البيانات تبقى مشفّرة على هذا الهاتف فقط.</string>
+    <string name="archive_empty">لا توجد عناصر مؤرشفة بعد</string>
+
+    <string name="screen_waiting_hint">بانتظار الهاتف الآخر لمشاركة شاشته…\n(واي فاي: مباشر • سحابي: لقطة كل ~15 ثانية)</string>
+    <string name="screen_save_shot">📸 حفظ لقطة شاشة</string>
+
+    <string name="btn_advanced_settings">⚙️ إعدادات السحابة وفلترة الإشعارات</string>
+    <string name="settings_title">سيرفر السحابة وفلترة الإشعارات</string>
+    <string name="settings_ntfy_url_hint">رابط سيرفر ntfy خاص HTTPS (فارغ = ntfy.sh)</string>
+    <string name="settings_ntfy_token_hint">توكن Bearer (اختياري، مشفّر)</string>
+    <string name="settings_quiet_hours">تفعيل ساعات الهدوء (23:00–07:00)</string>
+    <string name="settings_blocklist_hint">حزم تطبيقات محظورة (مفصولة بفاصلة)</string>
+    <string name="settings_saved">تم حفظ الإعدادات</string>
+    <string name="settings_invalid_url">يجب أن يبدأ الرابط المخصص بـ https://</string>
+    <string name="btn_save">حفظ</string>
+</resources>
