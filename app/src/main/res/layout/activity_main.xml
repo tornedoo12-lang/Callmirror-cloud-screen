@@ -639,6 +639,17 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 
+        <!-- Glass Color Theme Picker -->
+        <Button
+            android:id="@+id/btnThemePicker"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_theme_picker"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
         <TextView
             android:id="@+id/tvBottomNetworkHint"
             android:layout_width="match_parent"

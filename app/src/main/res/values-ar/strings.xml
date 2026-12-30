@@ -188,4 +188,14 @@
     <string name="toast_gps_request_sent">تم إرسال طلب الموقع إلى هاتف الإرسال</string>
     <string name="toast_gps_tracking_on">تم تفعيل التتبع التلقائي على هاتف الإرسال</string>
     <string name="toast_gps_tracking_off">تم إيقاف التتبع التلقائي على هاتف الإرسال</string>
+
+    <string name="btn_theme_picker">🎨 ألوان الواجهة الزجاجية (Theme)</string>
+    <string name="theme_dialog_title">اختر لون التصميم الزجاجي</string>
+    <string name="theme_ocean">زجاج المحيط (أزرق / سماوي)</string>
+    <string name="theme_emerald">زجاج الزمرد (أخضر / تيل)</string>
+    <string name="theme_sunset">زجاج الغروب (عنبر / وردي)</string>
+    <string name="theme_obsidian">زجاج الأوبسيديان (داكن / بنفسجي)</string>
+    <string name="switch_auto_gps_rx">🛰 إرسال موقع GPS تلقائيًا للمتحكم (كل 5 دقائق)</string>
+    <string name="switch_remote_gps_ctrl">🛰 تفعيل التتبع التلقائي للـ GPS (المستقبل)</string>
+    <string name="btn_request_location_ctrl">📍 طلب موقع الجهاز المستقبل الآن</string>
 </resources>

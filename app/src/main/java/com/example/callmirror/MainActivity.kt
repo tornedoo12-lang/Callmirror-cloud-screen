@@ -113,6 +113,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyGlassTheme()
 
         prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         currentMode = prefs.getInt(PREFS_KEY_MODE, MODE_TRANSMITTER)
@@ -273,6 +274,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, ChatActivity::class.java))
         }
 
+        binding.btnThemePicker.setOnClickListener {
+            showThemePickerDialog()
+        }
+
         binding.switchAutoGps.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("auto_gps_enabled", isChecked).apply()
             if (isChecked) {
@@ -423,7 +428,7 @@ class MainActivity : AppCompatActivity() {
                     binding.tvStatusTitle.text = getString(R.string.tx_stopped_title)
                     binding.tvStatusSubtitle.text = getString(R.string.tx_stopped_subtitle)
                     binding.btnToggleService.text = getString(R.string.btn_start_tx)
-                    binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.purple_500)
+                    binding.btnToggleService.backgroundTintList = android.content.res.ColorStateList.valueOf(ThemePrefs.getCurrent(this).accent)
                 }
             }
             MODE_RECEIVER -> {
@@ -460,7 +465,7 @@ class MainActivity : AppCompatActivity() {
                     binding.tvStatusTitle.text = getString(R.string.rx_stopped_title)
                     binding.tvStatusSubtitle.text = getString(R.string.rx_stopped_subtitle)
                     binding.btnToggleService.text = getString(R.string.btn_start_rx)
-                    binding.btnToggleService.backgroundTintList = ContextCompat.getColorStateList(this, R.color.purple_500)
+                    binding.btnToggleService.backgroundTintList = android.content.res.ColorStateList.valueOf(ThemePrefs.getCurrent(this).accent)
                 }
             }
         }
@@ -873,6 +878,34 @@ class MainActivity : AppCompatActivity() {
                     .apply()
                 AppLogger.i(this, "Settings", "Updated cloud server and notification filter settings")
                 Toast.makeText(this, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
+    }
+
+    private fun applyGlassTheme() {
+        val theme = ThemePrefs.getCurrent(this)
+        binding.root.background = ThemePrefs.backgroundDrawable(theme)
+        binding.tabLayoutMode.setSelectedTabIndicatorColor(theme.accent)
+        binding.tvDeviceIp.setTextColor(theme.accent)
+        window.statusBarColor = theme.bgTop
+        window.navigationBarColor = theme.bgBottom
+        val accentList = android.content.res.ColorStateList.valueOf(theme.accent)
+        binding.btnShowPairingQr.backgroundTintList = accentList
+        binding.btnScanPairingQr.backgroundTintList = accentList
+        binding.btnViewScreen.backgroundTintList = accentList
+    }
+
+    private fun showThemePickerDialog() {
+        val themes = ThemePrefs.GlassTheme.values()
+        val labels = themes.map { getString(it.labelResId) }.toTypedArray()
+        val currentIdx = themes.indexOf(ThemePrefs.getCurrent(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.theme_dialog_title)
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                ThemePrefs.setCurrent(this, themes[which])
+                dialog.dismiss()
+                recreate()
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
             .show()
