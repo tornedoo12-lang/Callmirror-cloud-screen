@@ -266,6 +266,58 @@ class ReceiverService : Service() {
                 AppLogger.i(this, TAG, "Received NOTIFICATION from ${payload.appName ?: "app"}")
                 showMirroredNotification(payload.appName, payload.title, payload.text)
             }
+            CallPayload.STATUS_CHAT -> {
+                val body = payload.text ?: return
+                ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, body, ts = payload.timestamp)
+                AppLogger.i(this, TAG, "Received CHAT (${payload.id})")
+                showMirroredNotification(getString(R.string.app_name), getString(R.string.chat_title), body)
+            }
+            CallPayload.STATUS_LOCATION -> {
+                val lat = payload.lat ?: return
+                val lon = payload.lon ?: return
+                if (!LocationHelper.isValidCoordinate(lat, lon)) return
+                val label = payload.text ?: getString(R.string.location_shared_label)
+                ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, label, lat, lon, payload.timestamp)
+                AppLogger.i(this, TAG, "Received LOCATION (${payload.id})")
+                showMirroredNotification(getString(R.string.app_name), label, "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+            }
+            CallPayload.STATUS_CMD_REQUEST_LOCATION -> {
+                AppLogger.i(this, TAG, "Received GPS request from Controller")
+                sendCurrentLocationNow(getString(R.string.location_shared_label))
+            }
+            CallPayload.STATUS_CMD_SET_GPS_TRACKING -> {
+                val enable = payload.text.equals("on", ignoreCase = true)
+                prefs.edit().putBoolean("auto_gps_enabled", enable).apply()
+                AppLogger.i(this, TAG, "Controller set auto GPS tracking: $enable")
+                startOrStopAutoGpsLoop()
+            }
+        }
+    }
+
+    private var autoGpsJob: kotlinx.coroutines.Job? = null
+
+    private fun startOrStopAutoGpsLoop() {
+        autoGpsJob?.cancel()
+        if (!prefs.getBoolean("auto_gps_enabled", true)) return
+        autoGpsJob = scope.launch {
+            while (isRunning && prefs.getBoolean("auto_gps_enabled", true)) {
+                sendCurrentLocationNow("Auto GPS")
+                delay(5 * 60 * 1000L)
+            }
+        }
+    }
+
+    private fun sendCurrentLocationNow(label: String) {
+        scope.launch {
+            val loc = LocationHelper.getLastBestLocation(applicationContext) ?: return@launch
+            if (!LocationHelper.isValidCoordinate(loc.latitude, loc.longitude)) return@launch
+            val outPayload = CallPayload(
+                status = CallPayload.STATUS_LOCATION,
+                text = label,
+                lat = loc.latitude,
+                lon = loc.longitude
+            )
+            MessageDispatcher.dispatchNow(applicationContext, outPayload)
         }
     }
 

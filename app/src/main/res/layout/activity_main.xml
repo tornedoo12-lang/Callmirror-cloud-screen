@@ -238,6 +238,15 @@
                         android:textAllCaps="false"
                         android:textColor="@color/white"
                         android:textStyle="bold" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchAutoGps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:checked="true"
+                        android:text="@string/switch_auto_gps_tx"
+                        android:textColor="@color/text_primary" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -466,6 +475,25 @@
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
 
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/switchRemoteGpsTracking"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="@string/switch_remote_gps_tracking"
+                    android:textColor="@color/text_primary" />
+
+                <Button
+                    android:id="@+id/btnRequestLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:backgroundTint="@color/card_border"
+                    android:text="@string/btn_request_location"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary" />
+
                 <Button
                     android:id="@+id/btnOpenArchive"
                     android:layout_width="match_parent"
@@ -578,12 +606,23 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
+        <!-- Paired Chat & GPS Button -->
+        <Button
+            android:id="@+id/btnOpenChat"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_open_chat"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
         <!-- Diagnostic Log Button -->
         <Button
             android:id="@+id/btnOpenLog"
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:backgroundTint="@color/card_border"
             android:text="@string/open_log"
             android:textAllCaps="false"
@@ -597,6 +636,17 @@
             android:layout_marginTop="8dp"
             android:backgroundTint="@color/card_border"
             android:text="@string/btn_advanced_settings"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
+        <!-- Glass Color Theme Picker -->
+        <Button
+            android:id="@+id/btnThemePicker"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_theme_picker"
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 

@@ -170,4 +170,32 @@
     <string name="settings_saved">Settings saved</string>
     <string name="settings_invalid_url">Custom URL must start with https://</string>
     <string name="btn_save">Save</string>
+
+    <string name="btn_open_chat">💬 Chat &amp; Share Location (GPS)</string>
+    <string name="chat_title">Paired Chat</string>
+    <string name="chat_subtitle">End-to-end encrypted messages &amp; GPS locations stored encrypted locally.</string>
+    <string name="chat_input_hint">Write a message…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_send_location">📍 GPS</string>
+    <string name="location_shared_label">Shared Location</string>
+    <string name="location_sent">Location sent</string>
+    <string name="location_unavailable">Location unavailable. Enable GPS and try again.</string>
+    <string name="location_permission_needed">Location permission is required to share GPS coordinates</string>
+
+    <string name="switch_auto_gps_tx">🛰 Auto-send GPS location (every 5 min)</string>
+    <string name="switch_remote_gps_tracking">🛰 Remote Auto GPS Tracking (Transmitter)</string>
+    <string name="btn_request_location">📍 Request Transmitter Location Now</string>
+    <string name="toast_gps_request_sent">GPS location request sent to Transmitter</string>
+    <string name="toast_gps_tracking_on">Enabled auto GPS on Transmitter</string>
+    <string name="toast_gps_tracking_off">Disabled auto GPS on Transmitter</string>
+
+    <string name="btn_theme_picker">🎨 Glass Colors / Theme</string>
+    <string name="theme_dialog_title">Choose Glass Color Theme</string>
+    <string name="theme_ocean">Ocean Glass (Blue / Cyan)</string>
+    <string name="theme_emerald">Emerald Glass (Teal / Green)</string>
+    <string name="theme_sunset">Sunset Glass (Amber / Rose)</string>
+    <string name="theme_obsidian">Obsidian Glass (Dark / Violet)</string>
+    <string name="switch_auto_gps_rx">🛰 Auto-send GPS location to Controller (every 5 min)</string>
+    <string name="switch_remote_gps_ctrl">🛰 Remote Auto GPS Tracking (on Receiver)</string>
+    <string name="btn_request_location_ctrl">📍 Request Receiver Location Now</string>
 </resources>

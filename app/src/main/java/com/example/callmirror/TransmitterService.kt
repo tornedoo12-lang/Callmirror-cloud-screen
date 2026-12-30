@@ -64,21 +64,19 @@ class TransmitterService : Service() {
         if (isRemoteMode && pairingCode.isNotBlank()) {
             cloudMirrorManager = CloudMirrorManager(
                 context = applicationContext,
-                onMessageReceived = { payload ->
-                    if (payload.status == CallPayload.STATUS_REJECT) {
-                        Log.d(TAG, "Received authenticated REJECT command")
-                        rejectIncomingCall()
-                    }
-                }
+                onMessageReceived = { payload -> handleRemoteCommand(payload) }
             )
             cloudMirrorManager?.connect(pairingCode)
         }
     }
 
+    private var autoGpsJob: kotlinx.coroutines.Job? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: ACTION_START
 
         if (action == ACTION_STOP) {
+            autoGpsJob?.cancel()
             cloudMirrorManager?.disconnect()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -107,6 +105,7 @@ class TransmitterService : Service() {
             }
             isRunning = true
             startCommandListener()
+            startOrStopAutoGpsLoop()
 
             val enableCloudTransmit = prefs.getBoolean("enable_cloud_transmit", true)
             val pairingCode = SecurePrefs.getPairingCode(this)
@@ -114,12 +113,7 @@ class TransmitterService : Service() {
                 Log.d(TAG, "Starting CloudMirrorManager for Transmitter")
                 cloudMirrorManager = CloudMirrorManager(
                     context = applicationContext,
-                    onMessageReceived = { payload ->
-                        if (payload.status == CallPayload.STATUS_REJECT) {
-                            Log.d(TAG, "Received authenticated REJECT command")
-                            rejectIncomingCall()
-                        }
-                    }
+                    onMessageReceived = { payload -> handleRemoteCommand(payload) }
                 )
                 cloudMirrorManager?.connect(pairingCode)
             }
@@ -129,6 +123,68 @@ class TransmitterService : Service() {
         }
 
         return START_STICKY
+    }
+
+    private fun startOrStopAutoGpsLoop() {
+        autoGpsJob?.cancel()
+        val enabled = prefs.getBoolean("auto_gps_enabled", true)
+        if (!enabled) return
+        autoGpsJob = scope.launch {
+            AppLogger.i(applicationContext, TAG, "Auto GPS loop started (interval=5m)")
+            while (isRunning && prefs.getBoolean("auto_gps_enabled", true)) {
+                sendCurrentLocationNow("Auto GPS")
+                kotlinx.coroutines.delay(5 * 60 * 1000L)
+            }
+        }
+    }
+
+    private fun sendCurrentLocationNow(label: String) {
+        scope.launch {
+            val loc = LocationHelper.getLastBestLocation(applicationContext) ?: return@launch
+            if (!LocationHelper.isValidCoordinate(loc.latitude, loc.longitude)) return@launch
+            val payload = CallPayload(
+                status = CallPayload.STATUS_LOCATION,
+                text = label,
+                lat = loc.latitude,
+                lon = loc.longitude
+            )
+            MessageDispatcher.dispatchNow(applicationContext, payload)
+            AppLogger.i(applicationContext, TAG, "Sent automatic GPS location (${payload.id})")
+        }
+    }
+
+    private fun handleRemoteCommand(payload: CallPayload) {
+        if (!OutboxDb.get(applicationContext).markSeenIfNew(payload.id)) return
+        when (payload.status) {
+            CallPayload.STATUS_REJECT -> {
+                Log.d(TAG, "Received authenticated REJECT command")
+                AppLogger.i(applicationContext, TAG, "Received remote REJECT command")
+                rejectIncomingCall()
+            }
+            CallPayload.STATUS_CMD_REQUEST_LOCATION -> {
+                AppLogger.i(applicationContext, TAG, "Received remote GPS request from Receiver")
+                sendCurrentLocationNow(getString(R.string.location_shared_label))
+            }
+            CallPayload.STATUS_CMD_SET_GPS_TRACKING -> {
+                val enable = payload.text.equals("on", ignoreCase = true)
+                prefs.edit().putBoolean("auto_gps_enabled", enable).apply()
+                AppLogger.i(applicationContext, TAG, "Receiver set auto GPS tracking: $enable")
+                startOrStopAutoGpsLoop()
+            }
+            CallPayload.STATUS_CHAT -> {
+                val body = payload.text ?: return
+                ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, body, ts = payload.timestamp)
+                AppLogger.i(applicationContext, TAG, "Received CHAT (${payload.id})")
+            }
+            CallPayload.STATUS_LOCATION -> {
+                val lat = payload.lat ?: return
+                val lon = payload.lon ?: return
+                if (!LocationHelper.isValidCoordinate(lat, lon)) return
+                ChatDb.get(applicationContext).add(
+                    payload.id, ChatDb.DIR_IN, payload.text ?: getString(R.string.location_shared_label), lat, lon, payload.timestamp
+                )
+            }
+        }
     }
 
     private var commandServerSocket: java.net.ServerSocket? = null
@@ -161,10 +217,8 @@ class TransmitterService : Service() {
     private fun handleCommandClient(socket: Socket) {
         try {
             val code = SecurePrefs.getPairingCode(this)
-            val payload = SecureTransport.receive(socket, code)
-            if (payload?.status == CallPayload.STATUS_REJECT) {
-                rejectIncomingCall()
-            }
+            val payload = SecureTransport.receive(socket, code) ?: return
+            handleRemoteCommand(payload)
         } catch (e: Exception) {
             Log.e(TAG, "Error handling command: ${e.message}")
         } finally {
