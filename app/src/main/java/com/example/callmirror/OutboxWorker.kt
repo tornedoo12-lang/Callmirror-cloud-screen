@@ -5,7 +5,9 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
 /**
- * WorkManager worker that flushes pending events from OutboxDb once connectivity is available.
+ * WorkManager worker that flushes pending encrypted events from OutboxDb.
+ * Always returns Result.success() and explicitly schedules the next run at OutboxDb.nextScheduledDelayMs()
+ * so WorkManager and OutboxDb never maintain two competing backoff clocks.
  */
 class OutboxWorker(
     appContext: Context,
@@ -15,25 +17,25 @@ class OutboxWorker(
     override suspend fun doWork(): Result {
         val db = OutboxDb.get(applicationContext)
         val due = db.getDueItems()
-        if (due.isEmpty()) return Result.success()
-
-        var anyPending = false
         for (item in due) {
             val payload = CallPayload.fromJson(item.payloadJson)
             if (payload == null) {
                 db.markAttemptFailed(item.id, OutboxDb.MAX_ATTEMPTS, "corrupt payload")
                 continue
             }
-            val delivered = MessageDispatcher.attemptSend(applicationContext, payload)
-            if (delivered) {
-                db.markDelivered(item.id)
-                AppLogger.i(applicationContext, "Outbox", "Retry delivered ${payload.status} (${item.id})")
-            } else {
-                db.markAttemptFailed(item.id, item.attempts, "retry failed")
-                anyPending = true
+            val res = MessageDispatcher.attemptSend(applicationContext, payload)
+            db.recordDeliveryResult(item.id, res.deliveredLocal, res.acceptedCloud, item.attempts)
+            when {
+                res.deliveredLocal -> AppLogger.i(applicationContext, "Outbox", "Delivered LOCAL ${payload.status} (${item.id})")
+                res.acceptedCloud -> AppLogger.i(applicationContext, "Outbox", "Accepted CLOUD ${payload.status} (${item.id})")
+                else -> AppLogger.w(applicationContext, "Outbox", "Retry failed for ${payload.status} (${item.id})")
             }
         }
 
-        return if (anyPending || db.pendingCount() > 0) Result.retry() else Result.success()
+        val nextDelay = db.nextScheduledDelayMs()
+        if (nextDelay != null) {
+            MessageDispatcher.scheduleFlush(applicationContext, nextDelay)
+        }
+        return Result.success()
     }
 }

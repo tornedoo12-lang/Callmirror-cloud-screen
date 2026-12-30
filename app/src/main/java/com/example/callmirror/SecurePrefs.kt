@@ -11,17 +11,18 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Stores sensitive values (like the pairing code) encrypted with an Android Keystore
- * AES-256-GCM key instead of plaintext SharedPreferences. Automatically migrates
- * legacy plaintext values on first read.
+ * Stores sensitive values encrypted with an Android Keystore AES-256-GCM key.
+ * Never falls back silently to plaintext on failure.
  */
 object SecurePrefs {
     private const val PREFS_NAME = "call_mirror_prefs"
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val KEY_ALIAS = "callmirror_master_key"
     private const val ENC_KEY_PREFIX = "enc_"
+    private const val ENC_BLOB_PREFIX = "ENCKS:"
     private const val IV_LEN = 12
     const val KEY_PAIRING_CODE = "cloud_pairing_code"
+    const val KEY_PAIRING_SALT = "pairing_salt"
 
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
@@ -49,38 +50,63 @@ object SecurePrefs {
             val decrypted = decrypt(encrypted)
             if (decrypted != null) return decrypted
         }
-        // Migrate legacy plaintext pairing code if present
+        // Migrate legacy plaintext pairing code if present, then remove it immediately.
         val legacy = prefs.getString(KEY_PAIRING_CODE, "") ?: ""
         if (legacy.isNotEmpty()) {
-            setPairingCode(context, legacy)
-            prefs.edit().remove(KEY_PAIRING_CODE).apply()
+            if (setPairingCode(context, legacy)) {
+                prefs.edit().remove(KEY_PAIRING_CODE).apply()
+            }
         }
         return legacy
     }
 
-    fun setPairingCode(context: Context, code: String) {
+    /** Returns true only when encrypted with Android Keystore; never writes plaintext silently. */
+    fun setPairingCode(context: Context, code: String): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val encKey = ENC_KEY_PREFIX + KEY_PAIRING_CODE
-        val encrypted = encrypt(code)
-        if (encrypted != null) {
-            prefs.edit()
-                .putString(encKey, encrypted)
-                .remove(KEY_PAIRING_CODE)
-                .apply()
-        } else {
-            // Fallback only if Keystore is unavailable on a broken device
-            prefs.edit().putString(KEY_PAIRING_CODE, code).apply()
-        }
+        val encrypted = encrypt(code) ?: return false
+        prefs.edit()
+            .putString(encKey, encrypted)
+            .remove(KEY_PAIRING_CODE)
+            .apply()
+        return true
     }
 
-    private fun encrypt(plain: String): String? = try {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val iv = cipher.iv
-        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        Base64.encodeToString(iv + ct, Base64.NO_WRAP)
-    } catch (_: Exception) {
-        null
+    fun getPairingSalt(context: Context): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val enc = prefs.getString(ENC_KEY_PREFIX + KEY_PAIRING_SALT, null) ?: return null
+        return decrypt(enc)
+    }
+
+    fun setPairingSalt(context: Context, salt: String): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val enc = encrypt(salt) ?: return false
+        prefs.edit().putString(ENC_KEY_PREFIX + KEY_PAIRING_SALT, enc).apply()
+        return true
+    }
+
+    /** Encrypts arbitrary local string (for OutboxDb / ArchiveDb at rest). */
+    fun encryptString(plain: String): String? {
+        val ct = encrypt(plain) ?: return null
+        return ENC_BLOB_PREFIX + ct
+    }
+
+    /** Decrypts a string encrypted by encryptString(). Passes through non-prefixed legacy rows. */
+    fun decryptString(stored: String): String? {
+        if (!stored.startsWith(ENC_BLOB_PREFIX)) return stored
+        return decrypt(stored.substring(ENC_BLOB_PREFIX.length))
+    }
+
+    private fun encrypt(plain: String): String? {
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+            val iv = cipher.iv
+            val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            Base64.encodeToString(iv + ct, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun decrypt(encoded: String): String? {

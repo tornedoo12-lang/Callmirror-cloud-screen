@@ -93,7 +93,7 @@ class TransmitterService : Service() {
         }
 
         // Start Foreground Service
-        val notification = buildNotification("Monitoring incoming calls (Hotspot & Cloud)...")
+        val notification = buildNotification(getString(R.string.notif_tx_text))
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -229,10 +229,10 @@ class TransmitterService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Transmitter Call Mirror Service",
+                getString(R.string.channel_tx_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Monitors phone calls and mirrors them to Receiver device"
+                description = getString(R.string.channel_tx_desc)
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
@@ -258,37 +258,19 @@ class TransmitterService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CallMirror: Transmitter Active")
+            .setContentTitle(getString(R.string.notif_tx_title))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Service", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_tx_stop), stopPendingIntent)
             .setOngoing(true)
             .build()
     }
 
     fun dispatchNotificationPayload(payload: CallPayload) {
-        val receiverIpRaw = prefs.getString("receiver_ip", "") ?: ""
-        val receiverPort = prefs.getInt("receiver_port", 8080)
-
-        val targetIps = if (receiverIpRaw.isNotBlank()) {
-            receiverIpRaw.split("[,;\\s]+".toRegex())
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(4)
-        } else {
-            emptyList()
-        }
-
         scope.launch {
-            targetIps.forEach { ip ->
-                launch {
-                    sendPayload(ip, receiverPort, payload)
-                }
-            }
-            cloudMirrorManager?.sendPayload(payload)
-            Log.d(TAG, "Dispatched NOTIFICATION payload to cloud and ${targetIps.size} local devices")
+            MessageDispatcher.dispatchNow(applicationContext, payload)
+            Log.d(TAG, "Dispatched NOTIFICATION (${payload.id}) via MessageDispatcher")
         }
     }
 

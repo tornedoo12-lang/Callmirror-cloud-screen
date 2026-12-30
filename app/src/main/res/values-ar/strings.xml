@@ -117,4 +117,23 @@
     <string name="toast_testing">جارٍ الاختبار: %1$s…</string>
     <string name="toast_failed">فشل: %1$s</string>
     <string name="btn_close">إغلاق</string>
+
+    <string name="notif_listener_label">مزامنة إشعارات CallMirror</string>
+    <string name="notif_tx_title">CallMirror: الإرسال نشط</string>
+    <string name="notif_tx_text">جارٍ مراقبة المكالمات الواردة (محلي وسحابي)…</string>
+    <string name="notif_tx_stop">إيقاف الخدمة</string>
+    <string name="channel_tx_name">خدمة الإرسال</string>
+    <string name="channel_tx_desc">تراقب المكالمات الواردة وتعكسها إلى جهاز الاستقبال</string>
+
+    <string name="notif_rx_title">CallMirror: الاستقبال نشط</string>
+    <string name="notif_rx_text">خادم الاستقبال يعمل على المنفذ %1$d</string>
+    <string name="notif_rx_stop">إيقاف الخادم</string>
+    <string name="channel_rx_name">خدمة الاستقبال</string>
+    <string name="channel_rx_desc">تبقي الخادم في وضع الاستماع للمكالمات الواردة</string>
+    <string name="channel_alert_name">تنبيهات المكالمات الواردة</string>
+    <string name="channel_alert_desc">تنبه عند وصول مكالمة واردة معكوسة</string>
+    <string name="notif_incoming_call_title">مكالمة واردة</string>
+    <string name="notif_incoming_call_text">مكالمة صوتية واردة</string>
+    <string name="notif_silence">إسكات</string>
+    <string name="err_cloud_publish">فشل الإرسال عبر السحابة</string>
 </resources>

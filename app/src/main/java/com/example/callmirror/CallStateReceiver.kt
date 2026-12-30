@@ -66,7 +66,7 @@ class CallStateReceiver : BroadcastReceiver() {
                                 )
                             }
 
-                            MessageDispatcher.dispatchNow(context, payload)
+                            MessageDispatcher.enqueueAndSchedule(context, payload)
                         } catch (e: Exception) {
                             Log.e(TAG, "Direct send failed: ${e.message}")
                         } finally {

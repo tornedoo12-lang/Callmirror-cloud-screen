@@ -99,6 +99,7 @@ class CloudMirrorManager(
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 isConnected = true
+                reconnectAttempt = 0
                 onConnectionStateChanged?.invoke(true)
             }
 
@@ -139,13 +140,17 @@ class CloudMirrorManager(
         })
     }
 
+    private var reconnectAttempt = 0
+
     private fun reconnectIfNeeded() {
         if (shouldKeepConnected && !currentPairingCode.isNullOrBlank()) {
+            val delayMs = (2_000L shl reconnectAttempt.coerceAtMost(5)).coerceAtMost(60_000L)
+            reconnectAttempt = (reconnectAttempt + 1).coerceAtMost(6)
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 if (shouldKeepConnected && !isConnected) {
                     currentPairingCode?.let { connect(it) }
                 }
-            }, 4000)
+            }, delayMs)
         }
     }
 

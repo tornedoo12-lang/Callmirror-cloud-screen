@@ -1,27 +1,33 @@
 package com.example.callmirror
 
 import android.content.Context
-import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.TimeUnit
 
 /**
- * Single unified delivery path used by CallStateReceiver, TransmitterService, and OutboxWorker.
- * 1) Persists the event in OutboxDb first.
- * 2) Attempts local TCP (with ACK) and Cloud publish in parallel.
- * 3) Marks delivered on any confirmed success, or schedules WorkManager retry with backoff.
+ * Single unified delivery path used by CallStateReceiver, TransmitterService,
+ * AppNotificationListener, and OutboxWorker.
+ * - Persists encrypted event in OutboxDb first.
+ * - Tracks `deliveredLocal` (explicit device ACK) separately from `acceptedCloud` (relay HTTP 2xx).
+ * - Uses single-source-of-truth scheduling from OutboxDb.nextScheduledDelayMs().
  */
 object MessageDispatcher {
 
     private const val TAG = "Dispatch"
     private const val WORK_NAME = "callmirror_outbox_flush"
+
+    data class DeliveryResult(
+        val deliveredLocal: Boolean,
+        val acceptedCloud: Boolean
+    ) {
+        val anySuccess: Boolean get() = deliveredLocal || acceptedCloud
+    }
 
     fun parseTargetIps(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
@@ -32,22 +38,37 @@ object MessageDispatcher {
             .take(4)
     }
 
-    suspend fun dispatchNow(context: Context, payload: CallPayload): Boolean {
+    /** Fast non-blocking enqueue for BroadcastReceivers so they never stall waiting on HTTP/TCP. */
+    fun enqueueAndSchedule(context: Context, payload: CallPayload) {
         val db = OutboxDb.get(context)
-        db.enqueue(payload)
-        val ok = attemptSend(context, payload)
-        if (ok) {
-            db.markDelivered(payload.id)
-            AppLogger.i(context, TAG, "Delivered ${payload.status} (${payload.id})")
-        } else {
-            db.markAttemptFailed(payload.id, 0, "unreachable")
-            AppLogger.w(context, TAG, "Queued ${payload.status} (${payload.id}) for retry")
-            scheduleFlush(context)
+        if (!db.enqueue(payload)) {
+            AppLogger.e(context, TAG, "Failed to enqueue ${payload.status} (Keystore unavailable)")
+            return
         }
-        return ok
+        AppLogger.i(context, TAG, "Enqueued ${payload.status} (${payload.id})")
+        scheduleFlush(context, delayMs = 0L)
     }
 
-    suspend fun attemptSend(context: Context, payload: CallPayload): Boolean {
+    suspend fun dispatchNow(context: Context, payload: CallPayload): DeliveryResult {
+        val db = OutboxDb.get(context)
+        if (!db.enqueue(payload)) {
+            AppLogger.e(context, TAG, "Failed to enqueue ${payload.status} (Keystore unavailable)")
+            return DeliveryResult(deliveredLocal = false, acceptedCloud = false)
+        }
+        val res = attemptSend(context, payload)
+        db.recordDeliveryResult(payload.id, res.deliveredLocal, res.acceptedCloud, attemptsSoFar = 0)
+        when {
+            res.deliveredLocal -> AppLogger.i(context, TAG, "Delivered LOCAL ${payload.status} (${payload.id})")
+            res.acceptedCloud -> AppLogger.i(context, TAG, "Accepted CLOUD ${payload.status} (${payload.id})")
+            else -> {
+                AppLogger.w(context, TAG, "Queued ${payload.status} (${payload.id}) for retry")
+                scheduleFlush(context, db.nextScheduledDelayMs() ?: 15_000L)
+            }
+        }
+        return res
+    }
+
+    suspend fun attemptSend(context: Context, payload: CallPayload): DeliveryResult {
         val prefs = context.getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         val receiverIp = prefs.getString("receiver_ip", "") ?: ""
         val receiverPort = prefs.getInt("receiver_port", 8080)
@@ -56,35 +77,32 @@ object MessageDispatcher {
         val targetIps = parseTargetIps(receiverIp)
 
         if (pairingCode.isBlank() || (targetIps.isEmpty() && !cloudEnabled)) {
-            return false
+            return DeliveryResult(deliveredLocal = false, acceptedCloud = false)
         }
 
         return coroutineScope {
-            val tasks = mutableListOf<kotlinx.coroutines.Deferred<Boolean>>()
-            targetIps.forEach { ip ->
-                tasks += async {
-                    SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000)
-                }
+            val localDeferreds = targetIps.map { ip ->
+                async { SecureTransport.send(ip, receiverPort, payload, pairingCode, 3000) }
             }
-            if (cloudEnabled) {
-                tasks += async {
-                    CloudMirrorManager.publishOnce(pairingCode, payload)
-                }
-            }
-            tasks.awaitAll().any { it }
+            val cloudDeferred = if (cloudEnabled) {
+                async { CloudMirrorManager.publishOnce(pairingCode, payload) }
+            } else null
+
+            val localOk = localDeferreds.any { it.await() }
+            val cloudOk = cloudDeferred?.await() ?: false
+            DeliveryResult(deliveredLocal = localOk, acceptedCloud = cloudOk)
         }
     }
 
-    fun scheduleFlush(context: Context) {
+    fun scheduleFlush(context: Context, delayMs: Long = 15_000L) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<OutboxWorker>()
             .setConstraints(constraints)
-            .setInitialDelay(15, TimeUnit.SECONDS)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            .setInitialDelay(delayMs.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 }

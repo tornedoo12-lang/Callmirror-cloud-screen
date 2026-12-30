@@ -117,4 +117,23 @@
     <string name="toast_testing">Testing: %1$s…</string>
     <string name="toast_failed">Failed: %1$s</string>
     <string name="btn_close">Close</string>
+
+    <string name="notif_listener_label">CallMirror Notification Sync</string>
+    <string name="notif_tx_title">CallMirror: Transmitter Active</string>
+    <string name="notif_tx_text">Monitoring incoming calls (Hotspot &amp; Cloud)…</string>
+    <string name="notif_tx_stop">Stop Service</string>
+    <string name="channel_tx_name">Transmitter Service</string>
+    <string name="channel_tx_desc">Monitors phone calls and mirrors them to Receiver device</string>
+
+    <string name="notif_rx_title">CallMirror: Receiver Listening</string>
+    <string name="notif_rx_text">Socket server active on port %1$d</string>
+    <string name="notif_rx_stop">Stop Server</string>
+    <string name="channel_rx_name">Receiver Service</string>
+    <string name="channel_rx_desc">Keeps the socket server listening for incoming calls</string>
+    <string name="channel_alert_name">Incoming Call Alerts</string>
+    <string name="channel_alert_desc">Notifies when an incoming call is mirrored</string>
+    <string name="notif_incoming_call_title">Incoming Call</string>
+    <string name="notif_incoming_call_text">Incoming Voice Call</string>
+    <string name="notif_silence">Silence</string>
+    <string name="err_cloud_publish">Cloud publish failed</string>
 </resources>

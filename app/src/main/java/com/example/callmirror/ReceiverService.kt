@@ -43,8 +43,8 @@ class ReceiverService : Service() {
 
     companion object {
         const val TAG = "ReceiverService"
-        const val CHANNEL_ID = "receiver_service_channel"
-        const val ALERT_CHANNEL_ID = "receiver_call_alert_channel"
+        const val CHANNEL_ID = "receiver_service_channel_v2"
+        const val ALERT_CHANNEL_ID = "receiver_call_alert_channel_v2"
         const val NOTIFICATION_ID = 2001
         const val ALERT_NOTIFICATION_ID = 2002
 
@@ -199,9 +199,18 @@ class ReceiverService : Service() {
         }
     }
 
+    @Volatile private var currentCallId: String? = null
+
     private fun processPayload(payload: CallPayload) {
+        // Idempotency guard: ignore duplicate retries (same payload.id) before any side effects.
+        if (!OutboxDb.get(applicationContext).markSeenIfNew(payload.id)) {
+            Log.d(TAG, "Ignoring duplicate payload (${payload.id})")
+            return
+        }
+
         when (payload.status) {
             CallPayload.STATUS_RINGING -> {
+                currentCallId = payload.callId
                 Log.d(TAG, "Incoming call alert triggered")
                 AppLogger.i(this, TAG, "Received RINGING (${payload.callId ?: "legacy"})")
                 saveToArchive(ArchiveDb.TYPE_CALL, null, payload.name, null, payload.number)
@@ -223,16 +232,31 @@ class ReceiverService : Service() {
                 showHeadsUpNotification(payload.name, payload.number)
             }
             CallPayload.STATUS_ANSWERED -> {
+                if (payload.callId != null && currentCallId != null && payload.callId != currentCallId) {
+                    AppLogger.w(this, TAG, "Ignored stale ANSWERED for ${payload.callId} (active: $currentCallId)")
+                    return
+                }
+                currentCallId = null
                 Log.d(TAG, "Call answered on transmitter")
                 AppLogger.i(this, TAG, "Received ANSWERED (${payload.callId ?: "legacy"})")
                 dismissCurrentAlert()
             }
             CallPayload.STATUS_MISSED -> {
+                if (payload.callId != null && currentCallId != null && payload.callId != currentCallId) {
+                    AppLogger.w(this, TAG, "Ignored stale MISSED for ${payload.callId} (active: $currentCallId)")
+                    return
+                }
+                currentCallId = null
                 Log.d(TAG, "Call missed")
                 AppLogger.i(this, TAG, "Received MISSED (${payload.callId ?: "legacy"})")
                 dismissCurrentAlert()
             }
             CallPayload.STATUS_ENDED -> {
+                if (payload.callId != null && currentCallId != null && payload.callId != currentCallId) {
+                    AppLogger.w(this, TAG, "Ignored stale ENDED for ${payload.callId} (active: $currentCallId)")
+                    return
+                }
+                currentCallId = null
                 Log.d(TAG, "Call ended or dismissed")
                 AppLogger.i(this, TAG, "Received ENDED (${payload.callId ?: "legacy"})")
                 dismissCurrentAlert()
@@ -435,12 +459,12 @@ class ReceiverService : Service() {
         val notificationManager = getSystemService(NotificationManager::class.java)
         val builder = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(name ?: "Incoming Call (Hotspot)")
-            .setContentText(number ?: "Incoming Voice Call")
+            .setContentTitle(name ?: getString(R.string.notif_incoming_call_title))
+            .setContentText(number ?: getString(R.string.notif_incoming_call_text))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setAutoCancel(true)
-            .addAction(android.R.drawable.ic_lock_silent_mode, "Silence", dismissPendingIntent)
+            .addAction(android.R.drawable.ic_lock_silent_mode, getString(R.string.notif_silence), dismissPendingIntent)
 
         val canUseFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             (notificationManager?.canUseFullScreenIntent() == true)
@@ -456,21 +480,24 @@ class ReceiverService : Service() {
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
+            // Remove legacy English-named channels so users see localized v2 channels.
+            runCatching { manager?.deleteNotificationChannel("receiver_service_channel") }
+            runCatching { manager?.deleteNotificationChannel("receiver_call_alert_channel") }
 
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Call Mirror Receiver Service",
+                getString(R.string.channel_rx_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps the socket server listening for incoming calls"
+                description = getString(R.string.channel_rx_desc)
             }
 
             val alertChannel = NotificationChannel(
                 ALERT_CHANNEL_ID,
-                "Call Mirror Incoming Alerts",
+                getString(R.string.channel_alert_name),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Notifies when an incoming call is mirrored"
+                description = getString(R.string.channel_alert_desc)
                 setBypassDnd(true)
                 enableVibration(false)
                 setSound(null, null)
@@ -500,11 +527,11 @@ class ReceiverService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CallMirror: Receiver Listening")
-            .setContentText("Socket server active on port $port")
+            .setContentTitle(getString(R.string.notif_rx_title))
+            .setContentText(getString(R.string.notif_rx_text, port))
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Server", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_rx_stop), stopPendingIntent)
             .setOngoing(true)
             .build()
     }

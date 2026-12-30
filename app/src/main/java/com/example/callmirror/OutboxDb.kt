@@ -6,7 +6,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Durable SQLite outbox queue for guaranteed event delivery across network drops and restarts.
+ * Durable SQLite outbox queue + receiver idempotency table (`seen_ids`).
+ * - Payloads are encrypted at rest via Android Keystore (`SecurePrefs.encryptString`).
+ * - Tracks `delivered_local` (explicit device ACK) and `accepted_cloud` (relay HTTP 2xx) separately.
  */
 class OutboxDb private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -18,6 +20,8 @@ class OutboxDb private constructor(context: Context) :
         val attempts: Int,
         val nextAt: Long,
         val state: String,
+        val deliveredLocal: Boolean,
+        val acceptedCloud: Boolean,
         val lastError: String?
     )
 
@@ -31,53 +35,95 @@ class OutboxDb private constructor(context: Context) :
                 attempts INTEGER NOT NULL DEFAULT 0,
                 next_at INTEGER NOT NULL,
                 state TEXT NOT NULL,
+                delivered_local INTEGER NOT NULL DEFAULT 0,
+                accepted_cloud INTEGER NOT NULL DEFAULT 0,
                 last_error TEXT
             )
             """.trimIndent()
         )
         db.execSQL("CREATE INDEX idx_outbox_state_next ON $TABLE(state, next_at)")
+        db.execSQL(
+            """
+            CREATE TABLE $TABLE_SEEN (
+                id TEXT PRIMARY KEY,
+                seen_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE")
-        onCreate(db)
+        if (oldVersion < 2) {
+            runCatching { db.execSQL("ALTER TABLE $TABLE ADD COLUMN delivered_local INTEGER NOT NULL DEFAULT 0") }
+            runCatching { db.execSQL("ALTER TABLE $TABLE ADD COLUMN accepted_cloud INTEGER NOT NULL DEFAULT 0") }
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS $TABLE_SEEN (
+                    id TEXT PRIMARY KEY,
+                    seen_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
     }
 
     @Synchronized
-    fun enqueue(payload: CallPayload) {
+    fun markSeenIfNew(id: String): Boolean {
+        if (id.isBlank()) return true
+        val now = System.currentTimeMillis()
+        val cv = ContentValues().apply {
+            put("id", id)
+            put("seen_at", now)
+        }
+        val rowId = writableDatabase.insertWithOnConflict(TABLE_SEEN, null, cv, SQLiteDatabase.CONFLICT_IGNORE)
+        // Prune entries older than 24h
+        writableDatabase.delete(TABLE_SEEN, "seen_at < ?", arrayOf((now - RETENTION_MS).toString()))
+        return rowId != -1L
+    }
+
+    @Synchronized
+    fun enqueue(payload: CallPayload): Boolean {
+        val encrypted = SecurePrefs.encryptString(payload.toJson()) ?: return false
         val now = System.currentTimeMillis()
         val cv = ContentValues().apply {
             put("id", payload.id)
-            put("payload", payload.toJson())
+            put("payload", encrypted)
             put("created_at", now)
             put("attempts", 0)
             put("next_at", now)
             put("state", STATE_PENDING)
+            put("delivered_local", 0)
+            put("accepted_cloud", 0)
             putNull("last_error")
         }
         writableDatabase.insertWithOnConflict(TABLE, null, cv, SQLiteDatabase.CONFLICT_IGNORE)
         pruneOld()
+        return true
     }
 
     @Synchronized
     fun getDueItems(nowMs: Long = System.currentTimeMillis(), limit: Int = 20): List<OutboxItem> {
         val result = mutableListOf<OutboxItem>()
         val cursor = readableDatabase.rawQuery(
-            "SELECT id, payload, created_at, attempts, next_at, state, last_error " +
+            "SELECT id, payload, created_at, attempts, next_at, state, delivered_local, accepted_cloud, last_error " +
                 "FROM $TABLE WHERE state = ? AND next_at <= ? ORDER BY created_at ASC LIMIT ?",
             arrayOf(STATE_PENDING, nowMs.toString(), limit.toString())
         )
         cursor.use {
             while (it.moveToNext()) {
+                val raw = it.getString(1)
+                val decrypted = SecurePrefs.decryptString(raw) ?: continue
                 result.add(
                     OutboxItem(
                         id = it.getString(0),
-                        payloadJson = it.getString(1),
+                        payloadJson = decrypted,
                         createdAt = it.getLong(2),
                         attempts = it.getInt(3),
                         nextAt = it.getLong(4),
                         state = it.getString(5),
-                        lastError = if (it.isNull(6)) null else it.getString(6)
+                        deliveredLocal = it.getInt(6) != 0,
+                        acceptedCloud = it.getInt(7) != 0,
+                        lastError = if (it.isNull(8)) null else it.getString(8)
                     )
                 )
             }
@@ -86,12 +132,31 @@ class OutboxDb private constructor(context: Context) :
     }
 
     @Synchronized
-    fun markDelivered(id: String) {
-        val cv = ContentValues().apply {
-            put("state", STATE_DELIVERED)
-            putNull("last_error")
+    fun nextScheduledDelayMs(nowMs: Long = System.currentTimeMillis()): Long? {
+        readableDatabase.rawQuery(
+            "SELECT MIN(next_at) FROM $TABLE WHERE state = ?",
+            arrayOf(STATE_PENDING)
+        ).use {
+            if (!it.moveToFirst() || it.isNull(0)) return null
+            val nextAt = it.getLong(0)
+            return (nextAt - nowMs).coerceAtLeast(1_000L)
         }
-        writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
+    }
+
+    @Synchronized
+    fun recordDeliveryResult(id: String, deliveredLocal: Boolean, acceptedCloud: Boolean, attemptsSoFar: Int) {
+        if (deliveredLocal || acceptedCloud) {
+            val state = if (deliveredLocal) STATE_DELIVERED_LOCAL else STATE_ACCEPTED_CLOUD
+            val cv = ContentValues().apply {
+                put("state", state)
+                put("delivered_local", if (deliveredLocal) 1 else 0)
+                put("accepted_cloud", if (acceptedCloud) 1 else 0)
+                putNull("last_error")
+            }
+            writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
+        } else {
+            markAttemptFailed(id, attemptsSoFar, "unreachable")
+        }
     }
 
     @Synchronized
@@ -122,21 +187,24 @@ class OutboxDb private constructor(context: Context) :
     }
 
     private fun pruneOld() {
-        val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        val cutoff = System.currentTimeMillis() - RETENTION_MS
         writableDatabase.delete(
             TABLE,
-            "(state = ? OR state = ?) AND created_at < ?",
-            arrayOf(STATE_DELIVERED, STATE_FAILED, cutoff.toString())
+            "state != ? AND created_at < ?",
+            arrayOf(STATE_PENDING, cutoff.toString())
         )
     }
 
     companion object {
         private const val DB_NAME = "callmirror_outbox.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val TABLE = "outbox"
+        private const val TABLE_SEEN = "seen_ids"
+        private const val RETENTION_MS = 24 * 60 * 60 * 1000L
 
         const val STATE_PENDING = "pending"
-        const val STATE_DELIVERED = "delivered"
+        const val STATE_DELIVERED_LOCAL = "delivered_local"
+        const val STATE_ACCEPTED_CLOUD = "accepted_cloud"
         const val STATE_FAILED = "failed"
         const val MAX_ATTEMPTS = 8
 

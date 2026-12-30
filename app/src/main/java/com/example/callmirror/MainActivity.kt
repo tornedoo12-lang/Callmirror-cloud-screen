@@ -694,7 +694,7 @@ class MainActivity : AppCompatActivity() {
 
             if (isCloudEnabled) {
                 if (CloudMirrorManager.publishOnce(pairingCode, payload)) anySuccess = true
-                else lastError = "Cloud publish failed"
+                else lastError = getString(R.string.err_cloud_publish)
             }
 
             targetIps.forEach { ip ->

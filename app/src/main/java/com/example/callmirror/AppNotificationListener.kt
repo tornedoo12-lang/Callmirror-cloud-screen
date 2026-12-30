@@ -84,26 +84,9 @@ class AppNotificationListener : NotificationListenerService() {
             return
         }
 
-        // Fallback dispatch if service was not in memory
-        val receiverIpRaw = prefs.getString("receiver_ip", "") ?: ""
-        val receiverPort = prefs.getInt("receiver_port", 8080)
-        val pairingCode = SecurePrefs.getPairingCode(this)
-
+        // Fallback dispatch through unified encrypted outbox + parallel local/cloud delivery
         scope.launch {
-            if (receiverIpRaw.isNotBlank()) {
-                val targetIps = receiverIpRaw.split("[,;\\s]+".toRegex())
-                    .map { it.trim() }
-                    .filter { it.isNotBlank() }
-                    .distinct()
-                    .take(4)
-                targetIps.forEach { ip ->
-                    SecureTransport.send(ip, receiverPort, payload, pairingCode)
-                }
-            }
-
-            if (prefs.getBoolean("enable_cloud_transmit", true) && pairingCode.isNotBlank()) {
-                CloudMirrorManager.publishOnce(pairingCode, payload)
-            }
+            MessageDispatcher.dispatchNow(applicationContext, payload)
         }
     }
 }

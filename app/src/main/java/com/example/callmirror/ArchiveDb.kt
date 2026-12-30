@@ -7,10 +7,10 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * Local archive of mirrored calls and notifications.
- * Stored only in the app's private storage (no cloud, no backup). Kept until the user deletes it.
+ * Sensitive columns (title, body, number) are encrypted at rest with Android Keystore via SecurePrefs.
  */
 class ArchiveDb private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "archive.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "archive.db", null, 2) {
 
     data class Entry(
         val id: Long,
@@ -26,7 +26,6 @@ class ArchiveDb private constructor(context: Context) :
         const val TYPE_CALL = "call"
         const val TYPE_NOTIFICATION = "notification"
         private const val MAX_ROWS = 5000      // safety cap so storage never grows forever
-        private const val DEDUPE_WINDOW_MS = 20_000L
 
         @Volatile private var instance: ArchiveDb? = null
 
@@ -50,31 +49,28 @@ class ArchiveDb private constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_archive_ts ON archive(ts)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Legacy plaintext rows remain readable via SecurePrefs.decryptString() passthrough.
+    }
 
     @Synchronized
     fun add(type: String, app: String?, title: String?, body: String?, number: String?) {
         val now = System.currentTimeMillis()
-        val db = writableDatabase
-
-        // Skip duplicates (same alert arriving via Wi-Fi and Cloud at the same time)
-        db.rawQuery(
-            "SELECT 1 FROM archive WHERE type=? AND IFNULL(app,'')=? AND IFNULL(title,'')=? " +
-                "AND IFNULL(body,'')=? AND IFNULL(number,'')=? AND ts>? LIMIT 1",
-            arrayOf(type, app ?: "", title ?: "", body ?: "", number ?: "", (now - DEDUPE_WINDOW_MS).toString())
-        ).use { if (it.moveToFirst()) return }
+        val encTitle = title?.let { SecurePrefs.encryptString(it) ?: return }
+        val encBody = body?.let { SecurePrefs.encryptString(it) ?: return }
+        val encNumber = number?.let { SecurePrefs.encryptString(it) ?: return }
 
         val values = ContentValues().apply {
             put("type", type)
             put("app", app)
-            put("title", title)
-            put("body", body)
-            put("number", number)
+            put("title", encTitle)
+            put("body", encBody)
+            put("number", encNumber)
             put("ts", now)
         }
-        db.insert("archive", null, values)
+        writableDatabase.insert("archive", null, values)
 
-        db.execSQL(
+        writableDatabase.execSQL(
             "DELETE FROM archive WHERE id <= (SELECT id FROM archive ORDER BY id DESC LIMIT 1 OFFSET $MAX_ROWS)"
         )
     }
@@ -99,9 +95,9 @@ class ArchiveDb private constructor(context: Context) :
                         id = it.getLong(0),
                         type = it.getString(1),
                         app = it.getString(2),
-                        title = it.getString(3),
-                        body = it.getString(4),
-                        number = it.getString(5),
+                        title = it.getString(3)?.let { s -> SecurePrefs.decryptString(s) },
+                        body = it.getString(4)?.let { s -> SecurePrefs.decryptString(s) },
+                        number = it.getString(5)?.let { s -> SecurePrefs.decryptString(s) },
                         ts = it.getLong(6)
                     )
                 )
