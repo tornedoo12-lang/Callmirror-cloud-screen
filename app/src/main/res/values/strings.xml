@@ -1,9 +1,88 @@
 <resources>
     <string name="app_name">CallMirror</string>
+    <string name="app_subtitle">Instant incoming call mirror over Wi-Fi / Hotspot</string>
     <string name="status_stopped">Service Stopped</string>
     <string name="status_active">Service Active &amp; Ready</string>
     <string name="status_listening">Listening for Calls…</string>
     <string name="status_incoming">Incoming Call Alert</string>
+    <string name="status_inactive_title">Service Inactive</string>
+    <string name="status_inactive_subtitle">Select mode and start service to begin</string>
+    <string name="ip_offline">IP: Offline / AP Mode</string>
+    <string name="ip_label">IP: %1$s</string>
+
+    <string name="tab_transmitter">Transmitter (Hotspot)</string>
+    <string name="tab_receiver">Receiver (Primary)</string>
+
+    <string name="tx_mode_header">Transmitter Mode (Hotspot Phone)</string>
+    <string name="tx_mode_desc">Runs on your hotspot phone. Detects incoming calls &amp; WhatsApp and mirrors them to up to 4 receivers locally and/or over Cloud.</string>
+    <string name="rx_mode_header">Receiver Mode (Primary Phone / Tablet)</string>
+    <string name="rx_mode_desc">Runs on your primary phone or tablet. Listens for incoming calls from hotspot and/or Cloud with full-screen overlay.</string>
+
+    <string name="tx_active_title">Transmitter Service Active</string>
+    <string name="tx_active_subtitle">Forwarding calls &amp; notifications (Hotspot &amp; Cloud)</string>
+    <string name="tx_stopped_title">Transmitter Stopped</string>
+    <string name="tx_stopped_subtitle">Press start to begin monitoring calls &amp; messages</string>
+    <string name="btn_start_tx">Start Transmitter Service</string>
+    <string name="btn_stop_tx">Stop Transmitter Service</string>
+
+    <string name="rx_active_title">Receiver Service Active</string>
+    <string name="rx_active_subtitle_cloud">Listening on port %1$d &amp; Cloud</string>
+    <string name="rx_active_subtitle_local">Listening on port %1$d</string>
+    <string name="rx_stopped_title">Receiver Stopped</string>
+    <string name="rx_stopped_subtitle">Press start to begin listening</string>
+    <string name="btn_start_rx">Start Receiver Service</string>
+    <string name="btn_stop_rx">Stop Receiver Service</string>
+
+    <string name="cloud_transmit_toggle">🌐 Send via Cloud (Internet / 4G)</string>
+    <string name="cloud_transmit_hint">Allows your receivers to receive calls and WhatsApp alerts anywhere in the world.</string>
+    <string name="pairing_code_hint">Security Code (Wi-Fi + Cloud)</string>
+    <string name="pairing_code_helper">Required. Min 12 letters/digits. Use the exact same code on every device.</string>
+    <string name="btn_generate_code">🎲 New Random Code</string>
+    <string name="btn_copy_code">📋 Copy Code</string>
+    <string name="btn_show_qr">📷 Show Pairing QR</string>
+    <string name="btn_scan_qr">📷 Scan Pairing QR</string>
+    <string name="qr_dialog_title">Pairing QR Code</string>
+    <string name="qr_dialog_desc">Scan this from the Receiver phone. Valid for 5 minutes.\nConfirm code: %1$s</string>
+    <string name="qr_scan_prompt">Point camera at the Transmitter QR code</string>
+    <string name="qr_confirm_title">Confirm Pairing</string>
+    <string name="qr_confirm_message">Check that this code matches the Transmitter screen:\n\n%1$s</string>
+    <string name="qr_confirm_accept">Pair Now</string>
+    <string name="qr_confirm_cancel">Cancel</string>
+    <string name="qr_paired_success">Paired successfully! Code saved securely.</string>
+    <string name="qr_invalid_or_expired">Invalid or expired QR code. Generate a fresh QR on the Transmitter.</string>
+    <string name="qr_generate_error">Failed to generate QR image</string>
+    <string name="camera_permission_needed">Camera permission is needed to scan the QR code</string>
+
+    <string name="receivers_title">📱 Receiver Devices (Connect up to 4 Devices)</string>
+    <string name="receivers_desc">Calls &amp; WhatsApp notifications mirror simultaneously to all active receivers:</string>
+    <string name="receiver_1_hint">Receiver 1 IP (Primary Device)</string>
+    <string name="receiver_2_hint">Receiver 2 IP (Optional)</string>
+    <string name="receiver_3_hint">Receiver 3 IP (Optional)</string>
+    <string name="receiver_4_hint">Receiver 4 IP (Optional)</string>
+    <string name="port_hint">Port (Default: 8080)</string>
+
+    <string name="switch_sound">Play Ringtone on incoming alert</string>
+    <string name="switch_vibration">Vibrate on incoming alert</string>
+    <string name="switch_cloud_receive">🌐 Also Receive from Cloud simultaneously</string>
+    <string name="rx_code_hint">Security Code (same as Transmitter)</string>
+    <string name="rx_code_helper">Required for Wi-Fi AND Cloud. Scan QR or paste the code from the Transmitter.</string>
+    <string name="switch_archive">📂 Save calls &amp; notifications to Archive</string>
+    <string name="btn_view_screen">🖥️ View Transmitter Screen</string>
+    <string name="open_archive">📂 Open Archive</string>
+    <string name="btn_overlay_permission">Grant Overlay Permission</string>
+
+    <string name="switch_mirror_tx">💬 Mirror Outgoing Notifications (WhatsApp, SMS)</string>
+    <string name="hint_mirror_tx">Forward incoming messages &amp; notifications from this phone to receiver devices.</string>
+    <string name="switch_mirror_rx">💬 Receive Mirrored App Notifications</string>
+    <string name="hint_mirror_rx">Show popup notifications when WhatsApp or SMS arrives on the primary phone.</string>
+    <string name="btn_notification_access">Grant Notification Access</string>
+
+    <string name="btn_test_mirror">Send Test Ringing Signal 🚀</string>
+    <string name="btn_share_screen">🖥️ Share My Screen to Receiver (Wi-Fi)</string>
+    <string name="btn_stop_share_screen">⏹ Stop Sharing My Screen</string>
+    <string name="btn_share_screen_cloud">☁️ Share Screen via Cloud (slow snapshots)</string>
+    <string name="btn_stop_share_screen_cloud">⏹ Stop Cloud Sharing</string>
+    <string name="bottom_network_hint">Both devices must share the same Security Code. Local traffic is encrypted.</string>
 
     <string name="open_log">🧾 View Diagnostic Log</string>
     <string name="log_title">Diagnostic Log</string>
@@ -20,5 +99,22 @@
     <string name="test_signal_sent">Encrypted test signal sent 🚀 (auto-ends in 10s)</string>
     <string name="fullscreen_intent_prompt">Allow Full-screen notifications for incoming call alerts</string>
     <string name="ip_placeholder_hint">Enter receiver IP (optional if using Cloud)</string>
-    <string name="open_archive">📂 Open Archive</string>
+
+    <string name="toast_code_generated">Secure code generated. Copy or show QR to your other device(s).</string>
+    <string name="toast_code_copied">Code copied to clipboard!</string>
+    <string name="toast_code_required">Security code is required (at least %1$d letters/digits, 4+ unique chars). Tap \'New Random Code\'.</string>
+    <string name="toast_tx_started">Transmitter service started</string>
+    <string name="toast_rx_started">Receiver service started</string>
+    <string name="toast_perms_granted">Permissions granted!</string>
+    <string name="toast_perms_missing">Required permissions not granted.</string>
+    <string name="toast_enter_ip_or_cloud">Enter Receiver IP or enable Cloud</string>
+    <string name="toast_overlay_needed">Please grant \'Draw over other apps\' overlay permission</string>
+    <string name="toast_notif_access_needed">Please grant \'Notification Access\' to mirror notifications</string>
+    <string name="toast_screen_share_ip">Wi-Fi sharing needs the Receiver IP. For internet use \'Share Screen via Cloud\'.</string>
+    <string name="toast_screen_share_cancelled">Screen sharing cancelled</string>
+    <string name="toast_screen_share_started_local">Screen sharing started. Open \'View Transmitter Screen\' on the Receiver.</string>
+    <string name="toast_screen_share_started_cloud">Cloud sharing started (a snapshot every ~10 s). Open \'View Transmitter Screen\' on the Receiver.</string>
+    <string name="toast_testing">Testing: %1$s…</string>
+    <string name="toast_failed">Failed: %1$s</string>
+    <string name="btn_close">Close</string>
 </resources>

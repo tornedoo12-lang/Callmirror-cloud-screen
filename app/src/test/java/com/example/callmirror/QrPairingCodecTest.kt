@@ -1,0 +1,37 @@
+package com.example.callmirror
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class QrPairingCodecTest {
+
+    private val code = "ABCD2-EFGH3-JKLM4-NPQR5"
+
+    @Test
+    fun encodeDecode_roundTripSucceeds() {
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(code = code, ip = "192.168.1.55", port = 8080, nowMs = now)
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 60_000L)
+
+        assertNotNull(parsed)
+        assertEquals(code, parsed!!.code)
+        assertEquals("192.168.1.55", parsed.ip)
+        assertEquals(8080, parsed.port)
+        assertEquals(6, parsed.shortConfirmCode().length)
+    }
+
+    @Test
+    fun decode_rejectsExpiredQr() {
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(code = code, ip = null, nowMs = now, ttlMs = 10_000L)
+        assertNull(QrPairingCodec.decode(uri, nowMs = now + 10_001L))
+    }
+
+    @Test
+    fun decode_rejectsInvalidSchemeOrWeakCode() {
+        assertNull(QrPairingCodec.decode("https://example.com/pair?code=$code&exp=9999999999999"))
+        assertNull(QrPairingCodec.decode("callmirror://pair?code=000000000000&exp=9999999999999"))
+    }
+}

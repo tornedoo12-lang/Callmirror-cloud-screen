@@ -23,7 +23,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="CallMirror"
+                android:text="@string/app_name"
                 android:textColor="@color/text_primary"
                 android:textSize="26sp"
                 android:textStyle="bold" />
@@ -46,7 +46,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Instant incoming call mirror over Wi-Fi / Hotspot"
+            android:text="@string/app_subtitle"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -77,7 +77,7 @@
                     android:id="@+id/tvStatusTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Service Inactive"
+                    android:text="@string/status_inactive_title"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -87,7 +87,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Select mode and start service to begin"
+                    android:text="@string/status_inactive_subtitle"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -107,12 +107,12 @@
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Transmitter (Hotspot)" />
+                android:text="@string/tab_transmitter" />
 
             <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Receiver (Primary)" />
+                android:text="@string/tab_receiver" />
         </com.google.android.material.tabs.TabLayout>
 
         <!-- Mode Description & Settings Container -->
@@ -128,7 +128,7 @@
                 android:id="@+id/tvModeHeader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Transmitter Mode Configuration"
+                android:text="@string/tx_mode_header"
                 android:textColor="@color/text_primary"
                 android:textSize="17sp"
                 android:textStyle="bold" />
@@ -138,7 +138,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Run this on your second/hotspot phone. It will detect incoming phone calls and mirror caller info to your primary phone."
+                android:text="@string/tx_mode_desc"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
@@ -157,7 +157,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="🌐 Send via Cloud (Internet / 4G)"
+                    android:text="@string/cloud_transmit_toggle"
                     android:textColor="@color/text_primary"
                     android:textStyle="bold" />
 
@@ -165,7 +165,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Allows your receivers to receive calls and WhatsApp alerts anywhere in the world."
+                    android:text="@string/cloud_transmit_hint"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -181,10 +181,10 @@
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Security Code (Wi-Fi + Cloud)"
+                        android:hint="@string/pairing_code_hint"
                         android:textColorHint="@color/text_secondary"
                         app:boxStrokeColor="@color/purple_500"
-                        app:helperText="Required. Min 12 letters/digits. Use the exact same code on every device."
+                        app:helperText="@string/pairing_code_helper"
                         app:helperTextTextColor="@color/text_secondary"
                         app:hintTextColor="@color/purple_500">
 
@@ -210,7 +210,7 @@
                             android:layout_weight="1"
                             android:layout_marginEnd="6dp"
                             android:backgroundTint="@color/card_border"
-                            android:text="🎲 New Random Code"
+                            android:text="@string/btn_generate_code"
                             android:textAllCaps="false"
                             android:textColor="@color/text_primary"
                             android:textSize="12sp" />
@@ -222,11 +222,22 @@
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
                             android:backgroundTint="@color/card_border"
-                            android:text="📋 Copy Code"
+                            android:text="@string/btn_copy_code"
                             android:textAllCaps="false"
                             android:textColor="@color/text_primary"
                             android:textSize="12sp" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnShowPairingQr"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/purple_500"
+                        android:text="@string/btn_show_qr"
+                        android:textAllCaps="false"
+                        android:textColor="@color/white"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -241,7 +252,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="📱 Receiver Devices (Connect up to 4 Devices)"
+                    android:text="@string/receivers_title"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -251,7 +262,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:layout_marginBottom="8dp"
-                    android:text="Calls &amp; WhatsApp notifications mirror simultaneously to all active receivers:"
+                    android:text="@string/receivers_desc"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -260,7 +271,7 @@
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Receiver 1 IP (Primary Device)"
+                    android:hint="@string/receiver_1_hint"
                     android:textColorHint="@color/text_secondary"
                     app:boxStrokeColor="@color/purple_500"
                     app:hintTextColor="@color/purple_500">
@@ -270,7 +281,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textUri"
-                        android:text="192.168.43.1"
                         android:textColor="@color/text_primary" />
                 </com.google.android.material.textfield.TextInputLayout>
 
@@ -280,7 +290,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Receiver 2 IP (Optional)"
+                    android:hint="@string/receiver_2_hint"
                     android:textColorHint="@color/text_secondary"
                     app:boxStrokeColor="@color/purple_500"
                     app:hintTextColor="@color/purple_500">
@@ -299,7 +309,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Receiver 3 IP (Optional)"
+                    android:hint="@string/receiver_3_hint"
                     android:textColorHint="@color/text_secondary"
                     app:boxStrokeColor="@color/purple_500"
                     app:hintTextColor="@color/purple_500">
@@ -318,7 +328,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="Receiver 4 IP (Optional)"
+                    android:hint="@string/receiver_4_hint"
                     android:textColorHint="@color/text_secondary"
                     app:boxStrokeColor="@color/purple_500"
                     app:hintTextColor="@color/purple_500">
@@ -339,7 +349,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="Port (Default: 8080)"
+                android:hint="@string/port_hint"
                 android:textColorHint="@color/text_secondary"
                 app:boxStrokeColor="@color/purple_500"
                 app:hintTextColor="@color/purple_500">
@@ -367,7 +377,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Play Ringtone on incoming alert"
+                    android:text="@string/switch_sound"
                     android:textColor="@color/text_primary" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -375,7 +385,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Vibrate on incoming alert"
+                    android:text="@string/switch_vibration"
                     android:textColor="@color/text_primary" />
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -384,7 +394,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:checked="false"
-                    android:text="🌐 Also Receive from Cloud simultaneously"
+                    android:text="@string/switch_cloud_receive"
                     android:textColor="@color/text_primary" />
 
                 <LinearLayout
@@ -399,10 +409,10 @@
                         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Security Code (same as Transmitter)"
+                        android:hint="@string/rx_code_hint"
                         android:textColorHint="@color/text_secondary"
                         app:boxStrokeColor="@color/purple_500"
-                        app:helperText="Required for Wi-Fi AND Cloud. Paste the code generated on the Transmitter."
+                        app:helperText="@string/rx_code_helper"
                         app:helperTextTextColor="@color/text_secondary"
                         app:hintTextColor="@color/purple_500">
 
@@ -413,6 +423,17 @@
                             android:inputType="textCapCharacters"
                             android:textColor="@color/text_primary" />
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <Button
+                        android:id="@+id/btnScanPairingQr"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:backgroundTint="@color/purple_500"
+                        android:text="@string/btn_scan_qr"
+                        android:textAllCaps="false"
+                        android:textColor="@color/white"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <com.google.android.material.switchmaterial.SwitchMaterial
@@ -421,7 +442,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:checked="true"
-                    android:text="📂 Save calls &amp; notifications to Archive"
+                    android:text="@string/switch_archive"
                     android:textColor="@color/text_primary" />
 
                 <Button
@@ -430,7 +451,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:backgroundTint="@color/purple_500"
-                    android:text="🖥️ View Transmitter Screen"
+                    android:text="@string/btn_view_screen"
                     android:textAllCaps="false"
                     android:textColor="@color/white" />
 
@@ -440,7 +461,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:backgroundTint="@color/card_border"
-                    android:text="📂 Open Archive"
+                    android:text="@string/open_archive"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary" />
 
@@ -450,7 +471,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:backgroundTint="@color/card_border"
-                    android:text="Grant Overlay Permission"
+                    android:text="@string/btn_overlay_permission"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary" />
             </LinearLayout>
@@ -470,7 +491,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="💬 Mirror WhatsApp &amp; SMS Notifications"
+                    android:text="@string/switch_mirror_tx"
                     android:textColor="@color/text_primary"
                     android:textStyle="bold" />
 
@@ -479,7 +500,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Forward WhatsApp, Messages and app notifications to the receiver device."
+                    android:text="@string/hint_mirror_tx"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
@@ -490,7 +511,7 @@
                     android:layout_marginTop="8dp"
                     android:visibility="gone"
                     android:backgroundTint="@color/card_border"
-                    android:text="Grant Notification Access"
+                    android:text="@string/btn_notification_access"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary" />
             </LinearLayout>
@@ -504,7 +525,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="16dp"
             android:backgroundTint="@color/card_border"
-            android:text="Send Test Ringing Signal 🚀"
+            android:text="@string/btn_test_mirror"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textStyle="bold" />
@@ -516,7 +537,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="12dp"
             android:backgroundTint="@color/card_border"
-            android:text="🖥️ Share My Screen to Receiver (Wi-Fi)"
+            android:text="@string/btn_share_screen"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textStyle="bold" />
@@ -528,7 +549,7 @@
             android:layout_height="50dp"
             android:layout_marginTop="8dp"
             android:backgroundTint="@color/card_border"
-            android:text="☁️ Share Screen via Cloud (slow snapshots)"
+            android:text="@string/btn_share_screen_cloud"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textStyle="bold" />
@@ -540,7 +561,7 @@
             android:layout_height="56dp"
             android:layout_marginTop="12dp"
             android:backgroundTint="@color/purple_500"
-            android:text="Start Transmitter Service"
+            android:text="@string/btn_start_tx"
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textSize="16sp"
@@ -563,7 +584,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="Both devices must share the same Security Code. Local traffic is encrypted."
+            android:text="@string/bottom_network_hint"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
