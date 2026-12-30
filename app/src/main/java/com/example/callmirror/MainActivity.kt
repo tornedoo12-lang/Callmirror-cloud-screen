@@ -57,15 +57,15 @@ class MainActivity : AppCompatActivity() {
         val data = result.data
         if (result.resultCode == RESULT_OK && data != null) {
             val isCloud = pendingScreenMode == ScreenShareService.MODE_CLOUD
-            val ip = getCombinedIps().split("[,;\\s]+".toRegex()).firstOrNull { it.isNotBlank() }
-            if (!isCloud && ip.isNullOrBlank()) {
+            val ip = resolveScreenShareTargetIp()
+            if (!isCloud && ip.isBlank()) {
                 Toast.makeText(this, getString(R.string.toast_enter_ip_or_cloud), Toast.LENGTH_SHORT).show()
             } else {
                 val svc = Intent(this, ScreenShareService::class.java).apply {
                     putExtra(ScreenShareService.EXTRA_RESULT_CODE, result.resultCode)
                     putExtra(ScreenShareService.EXTRA_DATA, data)
                     putExtra(ScreenShareService.EXTRA_MODE, pendingScreenMode)
-                    putExtra(ScreenShareService.EXTRA_TARGET, ip ?: "")
+                    putExtra(ScreenShareService.EXTRA_TARGET, ip)
                 }
                 ContextCompat.startForegroundService(this, svc)
                 val msg = if (isCloud) {
@@ -153,7 +153,7 @@ class MainActivity : AppCompatActivity() {
                 binding.root.postDelayed({ updateScreenShareButton() }, 700)
             } else {
                 if (!requireStrongCode()) return@setOnClickListener
-                if (getCombinedIps().isBlank()) {
+                if (resolveScreenShareTargetIp().isBlank()) {
                     Toast.makeText(this, getString(R.string.toast_screen_share_ip), Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
@@ -371,6 +371,12 @@ class MainActivity : AppCompatActivity() {
         ).filter { it.isNotBlank() }.joinToString(", ")
     }
 
+    private fun resolveScreenShareTargetIp(): String {
+        val lastControllerIp = ReceiverService.lastTransmitterIp?.trim().orEmpty()
+        if (lastControllerIp.isNotBlank()) return lastControllerIp
+        return getCombinedIps().split("[,;\\s]+".toRegex()).firstOrNull { it.isNotBlank() }.orEmpty()
+    }
+
     private fun saveInputs() {
         val combinedIps = getCombinedIps()
         val port = binding.etPort.text.toString().trim().toIntOrNull() ?: 8080
@@ -402,10 +408,11 @@ class MainActivity : AppCompatActivity() {
                 binding.tilIpAddress.visibility = View.VISIBLE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.VISIBLE
+                binding.layoutControllerActions.visibility = View.VISIBLE
                 binding.layoutReceiverToggles.visibility = View.GONE
                 binding.btnTestMirror.visibility = View.VISIBLE
-                binding.btnShareScreen.visibility = View.VISIBLE
-                binding.btnShareScreenCloud.visibility = View.VISIBLE
+                binding.btnShareScreen.visibility = View.GONE
+                binding.btnShareScreenCloud.visibility = View.GONE
                 binding.btnOverlayPermission.visibility = View.GONE
 
                 val isRunning = TransmitterService.isRunning
@@ -429,10 +436,11 @@ class MainActivity : AppCompatActivity() {
                 binding.tilIpAddress.visibility = View.GONE
                 binding.tilPort.visibility = View.VISIBLE
                 binding.layoutCloudSettings.visibility = View.GONE
+                binding.layoutControllerActions.visibility = View.GONE
                 binding.layoutReceiverToggles.visibility = View.VISIBLE
                 binding.btnTestMirror.visibility = View.GONE
-                binding.btnShareScreen.visibility = View.GONE
-                binding.btnShareScreenCloud.visibility = View.GONE
+                binding.btnShareScreen.visibility = View.VISIBLE
+                binding.btnShareScreenCloud.visibility = View.VISIBLE
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     val hasOverlay = Settings.canDrawOverlays(this)

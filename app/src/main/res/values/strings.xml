@@ -10,13 +10,13 @@
     <string name="ip_offline">IP: Offline / AP Mode</string>
     <string name="ip_label">IP: %1$s</string>
 
-    <string name="tab_transmitter">Transmitter (Hotspot)</string>
-    <string name="tab_receiver">Receiver (Primary)</string>
+    <string name="tab_transmitter">Transmitter (Controller)</string>
+    <string name="tab_receiver">Receiver (Controlled)</string>
 
-    <string name="tx_mode_header">Transmitter Mode (Hotspot Phone)</string>
-    <string name="tx_mode_desc">Runs on your hotspot phone. Detects incoming calls &amp; WhatsApp and mirrors them to up to 4 receivers locally and/or over Cloud.</string>
-    <string name="rx_mode_header">Receiver Mode (Primary Phone / Tablet)</string>
-    <string name="rx_mode_desc">Runs on your primary phone or tablet. Listens for incoming calls from hotspot and/or Cloud with full-screen overlay.</string>
+    <string name="tx_mode_header">Transmitter Mode (Controller)</string>
+    <string name="tx_mode_desc">Runs on the controlling device. Manage paired receivers, view the receiver screen, and control remote GPS tracking.</string>
+    <string name="rx_mode_header">Receiver Mode (Controlled)</string>
+    <string name="rx_mode_desc">Runs on the controlled device. Receive alerts, optionally archive them, share your screen, and send automatic GPS updates to the controller.</string>
 
     <string name="tx_active_title">Transmitter Service Active</string>
     <string name="tx_active_subtitle">Forwarding calls &amp; notifications (Hotspot &amp; Cloud)</string>
@@ -67,7 +67,7 @@
     <string name="rx_code_hint">Security Code (same as Transmitter)</string>
     <string name="rx_code_helper">Required for Wi-Fi AND Cloud. Scan QR or paste the code from the Transmitter.</string>
     <string name="switch_archive">📂 Save calls &amp; notifications to Archive</string>
-    <string name="btn_view_screen">🖥️ View Transmitter Screen</string>
+    <string name="btn_view_screen">🖥️ View Receiver Screen</string>
     <string name="open_archive">📂 Open Archive</string>
     <string name="btn_overlay_permission">Grant Overlay Permission</string>
 
@@ -78,7 +78,7 @@
     <string name="btn_notification_access">Grant Notification Access</string>
 
     <string name="btn_test_mirror">Send Test Ringing Signal 🚀</string>
-    <string name="btn_share_screen">🖥️ Share My Screen to Receiver (Wi-Fi)</string>
+    <string name="btn_share_screen">🖥️ Share My Screen to Controller (Wi-Fi)</string>
     <string name="btn_stop_share_screen">⏹ Stop Sharing My Screen</string>
     <string name="btn_share_screen_cloud">☁️ Share Screen via Cloud (slow snapshots)</string>
     <string name="btn_stop_share_screen_cloud">⏹ Stop Cloud Sharing</string>
@@ -198,4 +198,6 @@
     <string name="switch_auto_gps_rx">🛰 Auto-send GPS location to Controller (every 5 min)</string>
     <string name="switch_remote_gps_ctrl">🛰 Remote Auto GPS Tracking (on Receiver)</string>
     <string name="btn_request_location_ctrl">📍 Request Receiver Location Now</string>
+    <string name="controller_section_title">🎛 Remote Control &amp; Receiver Monitoring</string>
+    <string name="controlled_sharing_title">📡 Sharing &amp; Telemetry to Controller</string>
 </resources>
