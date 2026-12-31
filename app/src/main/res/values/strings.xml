@@ -198,4 +198,14 @@
     <string name="switch_auto_gps_rx">🛰 Auto-send GPS location to Controller (every 5 min)</string>
     <string name="switch_remote_gps_ctrl">🛰 Remote Auto GPS Tracking (on Receiver)</string>
     <string name="btn_request_location_ctrl">📍 Request Receiver Location Now</string>
+    <string name="switch_sms_gateway">✉️ SMS Gateway (forward &amp; remote send)</string>
+    <string name="btn_pq_handshake">🛡️ Start Post-Quantum Handshake (ML-KEM-768)</string>
+    <string name="toast_pq_hello_sent">Post-Quantum handshake started — waiting for peer</string>
+    <string name="geofence_enter_title">Geofence Alert: Entered Zone</string>
+    <string name="geofence_exit_title">Geofence Alert: Left Zone</string>
+    <string name="btn_location_history">🗺️ History / Geofence</string>
+    <string name="location_history_title">GPS Track History</string>
+    <string name="location_history_empty">No recorded GPS points yet.</string>
+    <string name="geofence_set_here">Set latest point as Geofence (250m)</string>
+    <string name="geofence_disabled">Disable Geofence</string>
 </resources>

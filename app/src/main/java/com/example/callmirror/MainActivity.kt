@@ -278,6 +278,33 @@ class MainActivity : AppCompatActivity() {
             showThemePickerDialog()
         }
 
+        PqSessionManager.restoreSessionIfNeeded(this)
+
+        binding.btnStartPqHandshake.setOnClickListener {
+            if (!requireStrongCode()) return@setOnClickListener
+            val hello = PqSessionManager.createHelloPayload(this)
+            MessageDispatcher.enqueueAndSchedule(this, hello)
+            AppLogger.i(this, "PQ", "Queued STATUS_PQ_HELLO (${hello.id})")
+            Toast.makeText(this, getString(R.string.toast_pq_hello_sent), Toast.LENGTH_LONG).show()
+        }
+
+        binding.switchSmsGateway.isChecked = SmsGateway.isEnabled(this)
+        binding.switchSmsGateway.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(SmsGateway.PREF_SMS_GATEWAY_ENABLED, isChecked).apply()
+            if (isChecked) {
+                val missing = arrayOf(
+                    Manifest.permission.SEND_SMS,
+                    Manifest.permission.RECEIVE_SMS,
+                    Manifest.permission.READ_SMS
+                ).filter {
+                    ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (missing.isNotEmpty()) {
+                    requestPermissionsLauncher.launch(missing.toTypedArray())
+                }
+            }
+        }
+
         binding.switchAutoGps.setOnCheckedChangeListener { _, isChecked ->
             prefs.edit().putBoolean("auto_gps_enabled", isChecked).apply()
             if (isChecked) {

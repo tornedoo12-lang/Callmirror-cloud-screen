@@ -51,6 +51,17 @@
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
+    <Button
+        android:id="@+id/btnLocationHistory"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/card_border"
+        android:text="@string/btn_location_history"
+        android:textAllCaps="false"
+        android:textColor="@color/text_primary"
+        android:textSize="12sp" />
+
     <ListView
         android:id="@+id/lvChatMessages"
         android:layout_width="match_parent"

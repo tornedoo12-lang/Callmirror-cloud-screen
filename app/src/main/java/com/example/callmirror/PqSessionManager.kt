@@ -1,0 +1,174 @@
+package com.example.callmirror
+
+import android.content.Context
+import java.util.Base64
+
+/**
+ * Manages live Post-Quantum Hybrid (ML-KEM-768 + X25519 + pairing code) session keys
+ * and transparent `PQ1:` envelope encryption with backward-compatible fallback to `CryptoUtils`.
+ */
+object PqSessionManager {
+
+    const val PQ_PREFIX = "PQ1:"
+    private const val PREFS_NAME = "call_mirror_prefs"
+    private const val PREF_SESSION_KEY = "pq_active_session_key_enc"
+    private const val PREF_SESSION_TIME = "pq_active_session_time"
+    private const val PREF_MLKEM_PUB = "pq_mlkem_pub_b64"
+    private const val PREF_X25519_PUB = "pq_x25519_pub_b64"
+
+    @Volatile
+    private var activeSessionKey: ByteArray? = null
+
+    @Volatile
+    private var localKeyPair: PqKeyExchange.HybridKeyPair? = null
+
+    fun hasActiveSession(): Boolean = activeSessionKey != null
+
+    fun setSessionKeyForTest(key: ByteArray?) {
+        activeSessionKey = key?.copyOf()
+    }
+
+    fun clearSession(context: Context? = null) {
+        activeSessionKey = null
+        if (context != null) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(PREF_SESSION_KEY)
+                .remove(PREF_SESSION_TIME)
+                .apply()
+        }
+    }
+
+    private fun loadOrCreateKeyPair(context: Context): PqKeyExchange.HybridKeyPair {
+        localKeyPair?.let { return it }
+        synchronized(this) {
+            localKeyPair?.let { return it }
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val loadedPriv = SecurePrefs.loadPqPrivateKeys(context)
+            val mlPubB64 = prefs.getString(PREF_MLKEM_PUB, null)
+            val xPubB64 = prefs.getString(PREF_X25519_PUB, null)
+            if (loadedPriv != null && mlPubB64 != null && xPubB64 != null) {
+                val pair = PqKeyExchange.HybridKeyPair(
+                    mlkemPublic = Base64.getDecoder().decode(mlPubB64),
+                    mlkemPrivate = loadedPriv.first,
+                    x25519Public = Base64.getDecoder().decode(xPubB64),
+                    x25519Private = loadedPriv.second
+                )
+                localKeyPair = pair
+                return pair
+            }
+            val generated = PqKeyExchange.generateKeyPair()
+            SecurePrefs.savePqPrivateKeys(context, generated.mlkemPrivate, generated.x25519Private)
+            val enc = Base64.getEncoder()
+            prefs.edit()
+                .putString(PREF_MLKEM_PUB, enc.encodeToString(generated.mlkemPublic))
+                .putString(PREF_X25519_PUB, enc.encodeToString(generated.x25519Public))
+                .apply()
+            localKeyPair = generated
+            return generated
+        }
+    }
+
+    fun restoreSessionIfNeeded(context: Context) {
+        if (activeSessionKey != null) return
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val enc = prefs.getString(PREF_SESSION_KEY, null) ?: return
+            val b64 = SecurePrefs.decryptString(enc) ?: return
+            val key = Base64.getDecoder().decode(b64)
+            if (key.size == 32) {
+                activeSessionKey = key
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun persistSessionKey(context: Context, key: ByteArray) {
+        activeSessionKey = key.copyOf()
+        try {
+            val b64 = Base64.getEncoder().encodeToString(key)
+            val enc = SecurePrefs.encryptString(b64)
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(PREF_SESSION_KEY, enc)
+                .putLong(PREF_SESSION_TIME, System.currentTimeMillis())
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Creates a public hybrid key bundle payload to initiate PQ handshake. */
+    fun createHelloPayload(context: Context): CallPayload {
+        val kp = loadOrCreateKeyPair(context)
+        val enc = Base64.getEncoder()
+        return CallPayload(
+            status = CallPayload.STATUS_PQ_HELLO,
+            text = enc.encodeToString(kp.mlkemPublic),
+            title = enc.encodeToString(kp.x25519Public)
+        )
+    }
+
+    /**
+     * Initiator processes responder's `STATUS_PQ_HELLO`, derives and stores the shared session key,
+     * and returns `STATUS_PQ_INIT` payload to send back.
+     */
+    fun handleHelloPayload(context: Context, payload: CallPayload, pairingCode: String): CallPayload? {
+        return try {
+            val mlPub = Base64.getDecoder().decode(payload.text ?: return null)
+            val xPub = Base64.getDecoder().decode(payload.title ?: return null)
+            val encap = PqKeyExchange.initiate(mlPub, xPub, pairingCode)
+            persistSessionKey(context, encap.sessionKey)
+            val enc = Base64.getEncoder()
+            CallPayload(
+                status = CallPayload.STATUS_PQ_INIT,
+                text = enc.encodeToString(encap.mlkemCiphertext),
+                title = enc.encodeToString(encap.initiatorX25519Public)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Responder processes initiator's `STATUS_PQ_INIT` and derives the identical session key. */
+    fun handleInitPayload(context: Context, payload: CallPayload, pairingCode: String): Boolean {
+        return try {
+            val kp = loadOrCreateKeyPair(context)
+            val ct = Base64.getDecoder().decode(payload.text ?: return false)
+            val ephX = Base64.getDecoder().decode(payload.title ?: return false)
+            val key = PqKeyExchange.complete(kp, ct, ephX, pairingCode)
+            persistSessionKey(context, key)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Encrypts plaintext using the active hybrid PQ session key when available (`PQ1:<base64>`),
+     * falling back to legacy pairing-code AES-GCM (`CryptoUtils.encrypt`).
+     * Handshake control messages (`STATUS_PQ_HELLO` / `STATUS_PQ_INIT`) are always encrypted
+     * with the pairing code so peers without a session yet can complete the handshake.
+     */
+    fun encryptEnvelope(plainJson: String, pairingCode: String, forceLegacy: Boolean = false): String? {
+        val key = if (forceLegacy) null else activeSessionKey
+        if (key != null) {
+            val blob = PqKeyExchange.encryptWithSessionKey(plainJson.toByteArray(Charsets.UTF_8), key)
+            return PQ_PREFIX + Base64.getEncoder().encodeToString(blob)
+        }
+        return CryptoUtils.encrypt(plainJson, pairingCode)
+    }
+
+    fun decryptEnvelope(wireText: String, pairingCode: String): String? {
+        if (wireText.startsWith(PQ_PREFIX)) {
+            val key = activeSessionKey ?: return null
+            return try {
+                val blob = Base64.getDecoder().decode(wireText.removePrefix(PQ_PREFIX))
+                val plain = PqKeyExchange.decryptWithSessionKey(blob, key) ?: return null
+                String(plain, Charsets.UTF_8)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return CryptoUtils.decrypt(wireText, pairingCode)
+    }
+}
