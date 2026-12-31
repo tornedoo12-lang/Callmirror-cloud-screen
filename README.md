@@ -1,8 +1,27 @@
-# CallMirror Cloud & Screen (`v1.2.3`)
+# CallMirror Cloud & Screen (`v1.2.4`)
 
 تطبيق أندرويد (Kotlin) لعكس المكالمات الواردة وإشعارات التطبيقات من هاتف الشريحة (**المرسل**) إلى هاتف/تابلت آخر (**المستقبل** — حتى 4 أجهزة محليًا عبر Wi-Fi / Hotspot أو عبر السحابة `ntfy.sh` / سيرفر `ntfy` خاص).
 
-## أبرز المزايا في `v1.2.3`
+- **معرّف الحزمة الثابت (`applicationId`):** `io.github.tornedoo12.callmirror`
+- **سياسة الخصوصية وتبرير الصلاحيات:** راجع [PRIVACY.md](PRIVACY.md).
+
+## التوقيع الثابت (`Release Keystore`) وPlay Protect
+لتجنّب تسليم نسخ `Debug` وتقليل تحذيرات Google Play Protect، يتم بناء نسخة **Release موقّعة بـ R8** تلقائيًا من GitHub Actions CI عند إضافة الأسرار التالية في **Settings → Secrets and variables → Actions**:
+
+1. توليد مفتاح توقيع واحد ثابت محليًا (احتفظ به في مكان آمن ولا ترفعه أبدًا إلى Git):
+```bash
+keytool -genkeypair -v -keystore callmirror-release.jks \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias callmirror
+base64 -w0 callmirror-release.jks > callmirror-release.jks.b64
+```
+2. إضافة 4 أسرار في GitHub Secrets:
+   - `KEYSTORE_BASE64`: محتوى `callmirror-release.jks.b64`
+   - `KEYSTORE_PASSWORD`: كلمة مرور الـ keystore
+   - `KEY_ALIAS`: `callmirror`
+   - `KEY_PASSWORD`: كلمة مرور المفتاح
+3. بصمة الشهادة **SHA-256**: تُطبع تلقائيًا في مخرجات CI بعد التوقيع ليتم تسجيلها هنا وفي المناقشة.
+
+## أبرز الميزات في `v1.2.4`
 - **عكس حالة المكالمة بدقة (`CallStateMachine`):** `RINGING` ← `ANSWERED` / `MISSED` / `ENDED` مع `callId` وتصفية المكالمات الصادرة (`OFFHOOK`/`IDLE` بدون رنين سابق).
 - **تسليم مضمون (`OutboxDb` + `ACK` + `WorkManager`):**
   - طابور SQLite مشفّر عند الراحة (`ENCKS:` عبر Android Keystore).
@@ -11,7 +30,7 @@
   - استخدام `setExpedited` مع `getForegroundInfo()` لتقليل تأخير Doze، وتوليد معرف إشعار ثابت مشتق من `payload.id` لمنع تكدّس الإشعارات المكررة.
 - **التشفير ما بعد الكمي الهجين (`PqKeyExchange` + `PqSessionManager`):**
   - مصافحة `ML-KEM-768` + `X25519` + كود الاقتران ← `HKDF-SHA256` ← `AES-256-GCM` (`BouncyCastle 1.79`)، مع حفظ المفاتيح الخاصة ملفوفة بـ Android Keystore.
-  - يشمل الآن **جميع القنوات**: الرسائل/المكالمات/الإشعارات/الشات/GPS/SMS (`PQ1:`) **وكذلك إطارات الشاشة المحلية والسحابية (`PQB1`)**.
+  - يشمل **جميع القنوات**: الرسائل/المكالمات/الإشعارات/الشات/GPS/SMS (`PQ1:`) **وكذلك إطارات الشاشة المحلية والسحابية (`PQB1`)**.
   - **استعادة كسولة (Lazy Restore)** داخل `PqSessionManager` للعمل في الخدمات بعد إعادة التشغيل، و**وضع صارم (`Strict PQ`)** يرفض الرجوع الصامت إلى `ENC2:` بعد أول مصافحة ناجحة.
 - **اقتران QR واكتشاف تلقائي (`mDNS`):**
   - `callmirror://pair` بصلاحية 10 دقائق، مع **`nonce` محفوظ على القرص** يُستهلك مرة واحدة لمنع إعادة الاستخدام، ورمز تأكيد مربوط بمفتاح الجهاز (`peerKeyTag`).
@@ -35,5 +54,6 @@
 
 ## الحدود والصراحة التقنية
 - **صوت المكالمة الخلوية:** غير متاح تقنيًا للتطبيقات العادية (`CAPTURE_AUDIO_OUTPUT`).
-- **خارج الإصدار الحالي (مؤجّل بعد الاختبار الحي):** صوت `WebRTC` الحي، وبث الفيديو الحي `H.264` عبر الشبكة، وتغيير `applicationId` قبل إصدار Release موقّع.
+- **خارج الإصدار الحالي (مؤجّل بعد الاختبار الحي):** صوت `WebRTC` الحي، وبث الفيديو الحي `H.264` عبر الشبكة.
 - **التوزيع:** للاستخدام الشخصي أو التثبيت اليدوي (Sideload) / F-Droid بسبب الصلاحيات الحساسة.
+
