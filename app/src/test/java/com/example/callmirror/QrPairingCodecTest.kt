@@ -34,4 +34,20 @@ class QrPairingCodecTest {
         assertNull(QrPairingCodec.decode("https://example.com/pair?code=$code&exp=9999999999999"))
         assertNull(QrPairingCodec.decode("callmirror://pair?code=000000000000&exp=9999999999999"))
     }
+
+    @Test
+    fun decode_rejectsConsumedNonceAndBindsPeerKey() {
+        QrPairingCodec.clearConsumedForTest()
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(code = code, ip = null, nowMs = now, nonce = "nonce123456")
+        val first = QrPairingCodec.decode(uri, nowMs = now + 1000L)
+        assertNotNull(first)
+        val boundA = first!!.shortConfirmCode("peerA")
+        val boundB = first.shortConfirmCode("peerB")
+        org.junit.Assert.assertNotEquals(boundA, boundB)
+
+        QrPairingCodec.markConsumed(first.nonce)
+        assertNull(QrPairingCodec.decode(uri, nowMs = now + 2000L))
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

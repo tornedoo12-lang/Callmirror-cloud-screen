@@ -38,4 +38,22 @@ class OutboxWorker(
         }
         return Result.success()
     }
+
+    override suspend fun getForegroundInfo(): androidx.work.ForegroundInfo {
+        val channelId = "callmirror_outbox_sync"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (nm.getNotificationChannel(channelId) == null) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel(channelId, "CallMirror Sync", android.app.NotificationManager.IMPORTANCE_LOW)
+                )
+            }
+        }
+        val notification = androidx.core.app.NotificationCompat.Builder(applicationContext, channelId)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(applicationContext.getString(R.string.app_name))
+            .setOngoing(true)
+            .build()
+        return androidx.work.ForegroundInfo(4109, notification)
+    }
 }

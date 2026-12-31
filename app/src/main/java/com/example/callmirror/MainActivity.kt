@@ -743,6 +743,7 @@ class MainActivity : AppCompatActivity() {
                     .putString("receiver_cloud_code", parsed.code)
                     .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
                     .apply()
+                QrPairingCodec.markConsumed(parsed.nonce)
                 AppLogger.i(this, "QR", "Pairing completed via QR")
                 Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
             }

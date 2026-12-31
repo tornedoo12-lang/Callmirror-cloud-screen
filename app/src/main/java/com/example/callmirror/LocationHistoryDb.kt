@@ -30,8 +30,16 @@ class LocationHistoryDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, n
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE")
-        onCreate(db)
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                coords_enc TEXT NOT NULL,
+                source TEXT NOT NULL,
+                ts INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     fun record(lat: Double, lon: Double, source: String, timestamp: Long = System.currentTimeMillis()) {

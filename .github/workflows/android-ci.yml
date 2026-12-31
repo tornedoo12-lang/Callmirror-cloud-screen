@@ -23,5 +23,5 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run unit tests, lint, and debug build
-        run: ./gradlew testDebugUnitTest lint assembleDebug --stacktrace
+      - name: Run unit tests, lint, debug and release (R8) builds
+        run: ./gradlew testDebugUnitTest lint assembleDebug assembleRelease --stacktrace
