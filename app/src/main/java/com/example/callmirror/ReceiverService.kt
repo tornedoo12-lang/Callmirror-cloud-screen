@@ -62,6 +62,7 @@ class ReceiverService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        PqSessionManager.init(applicationContext)
         prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         discoveryManager = DiscoveryManager(applicationContext)
         overlayManager = OverlayCallManager(
@@ -85,6 +86,7 @@ class ReceiverService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        PqSessionManager.init(applicationContext)
         val action = intent?.action ?: ACTION_START
 
         if (action == ACTION_STOP) {

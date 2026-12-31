@@ -19,7 +19,8 @@ class PqSessionManagerTest {
 
         PqSessionManager.setSessionKeyForTest(encap.sessionKey)
         try {
-            val payload = """{"status":"ping","id":"abc123"}"""
+            val now = System.currentTimeMillis()
+            val payload = """{"status":"ping","id":"abc123","timestamp":$now,"sentAt":$now}"""
             val wire = PqSessionManager.encryptEnvelope(payload, code)
             assertNotNull(wire)
             assertTrue(wire!!.startsWith(PqSessionManager.PQ_PREFIX))
@@ -96,6 +97,29 @@ class PqSessionManagerTest {
             // Legacy frame must be rejected under strict PQ mode
             val legacyFrame = CryptoUtils.encryptBytes(ByteArray(20), code)!!
             assertNull(ScreenProtocol.decodeFrame(legacyFrame, code, 0))
+        } finally {
+            PqSessionManager.clearSession(null)
+        }
+    }
+
+    @Test
+    fun `PQ1 decryptEnvelope checks sentAt freshness and allows 30m old event with fresh sentAt`() {
+        val kp = PqKeyExchange.generateKeyPair()
+        val encap = PqKeyExchange.initiate(kp.mlkemPublic, kp.x25519Public, code)
+        PqSessionManager.setSessionKeyForTest(encap.sessionKey)
+        try {
+            val now = 1_700_000_000_000L
+            val staleSentAt = now - (15 * 60 * 1000L)
+            val staleJson = """{"status":"chat","text":"old","timestamp":$staleSentAt,"sentAt":$staleSentAt}"""
+            val staleWire = PqSessionManager.encryptEnvelope(staleJson, code)!!
+            assertNull(PqSessionManager.decryptEnvelope(staleWire, code, nowMs = now))
+
+            val thirtyMinAgo = now - (30 * 60 * 1000L)
+            val delayedJson = """{"status":"ringing","id":"pqdelay1","timestamp":$thirtyMinAgo,"sentAt":$now}"""
+            val delayedWire = PqSessionManager.encryptEnvelope(delayedJson, code)!!
+            val out = PqSessionManager.decryptEnvelope(delayedWire, code, nowMs = now)
+            assertNotNull(out)
+            assertTrue(out!!.contains("pqdelay1"))
         } finally {
             PqSessionManager.clearSession(null)
         }

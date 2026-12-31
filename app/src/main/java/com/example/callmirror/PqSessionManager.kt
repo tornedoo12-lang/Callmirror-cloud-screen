@@ -186,14 +186,22 @@ object PqSessionManager {
         return CryptoUtils.encrypt(plainJson, pairingCode)
     }
 
-    fun decryptEnvelope(wireText: String, pairingCode: String): String? {
+    private const val MAX_AGE_MS = 10 * 60 * 1000L
+
+    fun decryptEnvelope(wireText: String, pairingCode: String, nowMs: Long = System.currentTimeMillis()): String? {
         appContext?.let { restoreSessionIfNeeded(it) }
         if (wireText.startsWith(PQ_PREFIX)) {
             val key = activeSessionKey ?: return null
             return try {
                 val blob = Base64.getDecoder().decode(wireText.removePrefix(PQ_PREFIX))
                 val plain = PqKeyExchange.decryptWithSessionKey(blob, key) ?: return null
-                String(plain, Charsets.UTF_8)
+                val text = String(plain, Charsets.UTF_8)
+                val obj = org.json.JSONObject(text)
+                val freshnessTs = if (obj.has("sentAt")) obj.optLong("sentAt", 0L) else obj.optLong("timestamp", 0L)
+                if (kotlin.math.abs(nowMs - freshnessTs) > MAX_AGE_MS) {
+                    return null // Reject stale PQ1 frame
+                }
+                text
             } catch (_: Exception) {
                 null
             }
