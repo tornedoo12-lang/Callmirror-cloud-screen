@@ -16,35 +16,49 @@ object QrPairingCodec {
     const val DEFAULT_TTL_MS = 10 * 60 * 1000L
     const val DEFAULT_CLOCK_SKEW_MS = 0L
 
+    private val pairingLock = Any()
     private val consumedNonces = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     @Volatile private var noncePersister: ((String) -> Unit)? = null
     @Volatile private var nonceLoader: (() -> Set<String>)? = null
 
     fun configureNoncePersistence(load: () -> Set<String>, save: (String) -> Unit) {
-        nonceLoader = load
-        noncePersister = save
-        runCatching { consumedNonces.addAll(load()) }
+        synchronized(pairingLock) {
+            nonceLoader = load
+            noncePersister = save
+            runCatching { consumedNonces.addAll(load()) }
+        }
     }
 
+    /**
+     * Persists [nonce] durably BEFORE recording it in memory.
+     * Any exception thrown by the configured [noncePersister] propagates to the caller so
+     * callers can fail/retry pairing instead of silently allowing replay after restart.
+     */
     fun markConsumed(nonce: String?) {
         if (!nonce.isNullOrBlank()) {
-            consumedNonces.add(nonce)
-            runCatching { noncePersister?.invoke(nonce) }
+            synchronized(pairingLock) {
+                noncePersister?.invoke(nonce)
+                consumedNonces.add(nonce)
+            }
         }
     }
 
     fun isConsumed(nonce: String?): Boolean {
         if (nonce.isNullOrBlank()) return false
-        if (consumedNonces.contains(nonce)) return true
-        val persisted = runCatching { nonceLoader?.invoke()?.contains(nonce) == true }.getOrDefault(false)
-        if (persisted) consumedNonces.add(nonce)
-        return persisted
+        synchronized(pairingLock) {
+            if (consumedNonces.contains(nonce)) return true
+            val persisted = runCatching { nonceLoader?.invoke()?.contains(nonce) == true }.getOrDefault(false)
+            if (persisted) consumedNonces.add(nonce)
+            return persisted
+        }
     }
 
     fun clearConsumedForTest() {
-        consumedNonces.clear()
-        nonceLoader = null
-        noncePersister = null
+        synchronized(pairingLock) {
+            consumedNonces.clear()
+            nonceLoader = null
+            noncePersister = null
+        }
     }
 
     data class PairingData(
@@ -136,13 +150,15 @@ object QrPairingCodec {
         userEnteredCode: String,
         onAccept: () -> Unit
     ): Boolean {
-        if (isConsumed(parsed.nonce)) return false
-        val expected = parsed.shortConfirmCode(parsed.keyTag).trim().uppercase()
-        val entered = userEnteredCode.trim().uppercase().replace("-", "").replace(" ", "")
-        if (entered != expected) return false
-        onAccept()
-        markConsumed(parsed.nonce)
-        return true
+        synchronized(pairingLock) {
+            if (isConsumed(parsed.nonce)) return false
+            val expected = parsed.shortConfirmCode(parsed.keyTag).trim().uppercase()
+            val entered = userEnteredCode.trim().uppercase().replace("-", "").replace(" ", "")
+            if (entered != expected) return false
+            onAccept()
+            markConsumed(parsed.nonce)
+            return true
+        }
     }
 
     private fun urlEnc(s: String): String = URLEncoder.encode(s, "UTF-8")
