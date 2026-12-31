@@ -65,11 +65,10 @@ object SecurePrefs {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val encKey = ENC_KEY_PREFIX + KEY_PAIRING_CODE
         val encrypted = encrypt(code) ?: return false
-        prefs.edit()
+        return prefs.edit()
             .putString(encKey, encrypted)
             .remove(KEY_PAIRING_CODE)
-            .apply()
-        return true
+            .commit()
     }
 
     fun getPairingSalt(context: Context): String? {
