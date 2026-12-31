@@ -30,12 +30,12 @@ object ScreenProtocol {
         buf.putLong(System.currentTimeMillis())
         buf.putInt(seq)
         buf.put(jpeg)
-        return CryptoUtils.encryptBytes(buf.array(), code)
+        return PqSessionManager.encryptBinaryEnvelope(buf.array(), code)
     }
 
     /** Returns null for an invalid / stale / replayed frame. */
     fun decodeFrame(enc: ByteArray, code: String, lastSeq: Int): Frame? {
-        val plain = CryptoUtils.decryptBytes(enc, code) ?: return null
+        val plain = PqSessionManager.decryptBinaryEnvelope(enc, code) ?: return null
         if (plain.size <= 12) return null
         val bb = ByteBuffer.wrap(plain)
         val ts = bb.long

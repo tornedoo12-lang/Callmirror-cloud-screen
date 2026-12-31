@@ -50,4 +50,26 @@ class QrPairingCodecTest {
         assertNull(QrPairingCodec.decode(uri, nowMs = now + 2000L))
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun decode_rejectsPersistedConsumedNonce() {
+        val backingStore = mutableSetOf<String>()
+        QrPairingCodec.clearConsumedForTest()
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { backingStore.add(it) }
+        )
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(code = code, ip = null, nowMs = now, nonce = "persist999")
+        assertNotNull(QrPairingCodec.decode(uri, nowMs = now + 500L))
+        QrPairingCodec.markConsumed("persist999")
+        // Simulate process restart: clear in-memory cache while disk store keeps nonce
+        QrPairingCodec.clearConsumedForTest()
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { backingStore.add(it) }
+        )
+        assertNull(QrPairingCodec.decode(uri, nowMs = now + 1000L))
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

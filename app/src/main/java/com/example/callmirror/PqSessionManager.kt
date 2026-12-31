@@ -206,4 +206,43 @@ object PqSessionManager {
         }
         return legacyPlain
     }
+
+    private val BINARY_PQ_MAGIC = byteArrayOf('P'.code.toByte(), 'Q'.code.toByte(), 'B'.code.toByte(), '1'.code.toByte())
+
+    /** Short stable fingerprint of this device's hybrid PQ public key bundle for QR confirmation binding. */
+    fun localPublicKeyTag(context: Context): String {
+        val kp = loadOrCreateKeyPair(context)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(kp.mlkemPublic + kp.x25519Public)
+        return digest.take(4).joinToString("") { "%02X".format(it) }
+    }
+
+    /** Encrypts binary payloads (screen frames) under active hybrid PQ session key with strict-mode downgrade refusal. */
+    fun encryptBinaryEnvelope(plain: ByteArray, pairingCode: String): ByteArray? {
+        appContext?.let { restoreSessionIfNeeded(it) }
+        val key = activeSessionKey
+        if (key != null) {
+            val ct = PqKeyExchange.encryptWithSessionKey(plain, key)
+            return BINARY_PQ_MAGIC + ct
+        }
+        if (strictMode) {
+            return null // Refuse silent downgrade for screen frames after PQ session was established
+        }
+        return CryptoUtils.encryptBytes(plain, pairingCode)
+    }
+
+    fun decryptBinaryEnvelope(blob: ByteArray, pairingCode: String): ByteArray? {
+        appContext?.let { restoreSessionIfNeeded(it) }
+        val hasMagic = blob.size > BINARY_PQ_MAGIC.size &&
+            BINARY_PQ_MAGIC.indices.all { blob[it] == BINARY_PQ_MAGIC[it] }
+        if (hasMagic) {
+            val key = activeSessionKey ?: return null
+            val body = blob.copyOfRange(BINARY_PQ_MAGIC.size, blob.size)
+            return PqKeyExchange.decryptWithSessionKey(body, key)
+        }
+        if (strictMode) {
+            return null // Reject legacy pairing-code screen frames in strict PQ mode
+        }
+        return CryptoUtils.decryptBytes(blob, pairingCode)
+    }
 }

@@ -17,15 +17,34 @@ object QrPairingCodec {
     const val DEFAULT_CLOCK_SKEW_MS = 0L
 
     private val consumedNonces = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    @Volatile private var noncePersister: ((String) -> Unit)? = null
+    @Volatile private var nonceLoader: (() -> Set<String>)? = null
 
-    fun markConsumed(nonce: String?) {
-        if (!nonce.isNullOrBlank()) consumedNonces.add(nonce)
+    fun configureNoncePersistence(load: () -> Set<String>, save: (String) -> Unit) {
+        nonceLoader = load
+        noncePersister = save
+        runCatching { consumedNonces.addAll(load()) }
     }
 
-    fun isConsumed(nonce: String?): Boolean = !nonce.isNullOrBlank() && consumedNonces.contains(nonce)
+    fun markConsumed(nonce: String?) {
+        if (!nonce.isNullOrBlank()) {
+            consumedNonces.add(nonce)
+            runCatching { noncePersister?.invoke(nonce) }
+        }
+    }
+
+    fun isConsumed(nonce: String?): Boolean {
+        if (nonce.isNullOrBlank()) return false
+        if (consumedNonces.contains(nonce)) return true
+        val persisted = runCatching { nonceLoader?.invoke()?.contains(nonce) == true }.getOrDefault(false)
+        if (persisted) consumedNonces.add(nonce)
+        return persisted
+    }
 
     fun clearConsumedForTest() {
         consumedNonces.clear()
+        nonceLoader = null
+        noncePersister = null
     }
 
     data class PairingData(

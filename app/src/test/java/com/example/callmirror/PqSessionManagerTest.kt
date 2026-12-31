@@ -75,4 +75,29 @@ class PqSessionManagerTest {
             PqSessionManager.clearSession(null)
         }
     }
+
+    @Test
+    fun `binary screen frame uses PQ envelope and rejects legacy in strict mode`() {
+        val kp = PqKeyExchange.generateKeyPair()
+        val encap = PqKeyExchange.initiate(kp.mlkemPublic, kp.x25519Public, code)
+        val responderKey = PqKeyExchange.complete(kp, encap.mlkemCiphertext, encap.initiatorX25519Public, code)
+        PqSessionManager.setSessionKeyForTest(encap.sessionKey)
+        PqSessionManager.setStrictModeForTest(true)
+        try {
+            val fakeJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4, 0xFF.toByte(), 0xD9.toByte())
+            val pqFrame = ScreenProtocol.encodeFrame(1, fakeJpeg, code)
+            assertNotNull(pqFrame)
+            PqSessionManager.setSessionKeyForTest(responderKey)
+            val decoded = ScreenProtocol.decodeFrame(pqFrame!!, code, 0)
+            assertNotNull(decoded)
+            assertEquals(1, decoded!!.seq)
+            assertTrue(fakeJpeg.contentEquals(decoded.jpeg))
+
+            // Legacy frame must be rejected under strict PQ mode
+            val legacyFrame = CryptoUtils.encryptBytes(ByteArray(20), code)!!
+            assertNull(ScreenProtocol.decodeFrame(legacyFrame, code, 0))
+        } finally {
+            PqSessionManager.clearSession(null)
+        }
+    }
 }

@@ -279,6 +279,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         PqSessionManager.init(applicationContext)
+        QrPairingCodec.configureNoncePersistence(
+            load = { prefs.getStringSet("qr_consumed_nonces", emptySet())?.toSet() ?: emptySet() },
+            save = { nonce ->
+                val updated = (prefs.getStringSet("qr_consumed_nonces", emptySet()) ?: emptySet()).toMutableSet()
+                updated.add(nonce)
+                val trimmed = if (updated.size > 100) updated.toList().takeLast(100).toSet() else updated
+                prefs.edit().putStringSet("qr_consumed_nonces", trimmed).apply()
+            }
+        )
 
         binding.btnStartPqHandshake.setOnClickListener {
             if (!requireStrongCode()) return@setOnClickListener
@@ -727,9 +736,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val confirmCode = parsed.shortConfirmCode(PqSessionManager.localPublicKeyTag(this))
         AlertDialog.Builder(this)
             .setTitle(R.string.qr_confirm_title)
-            .setMessage(getString(R.string.qr_confirm_message, parsed.shortConfirmCode()))
+            .setMessage(getString(R.string.qr_confirm_message, confirmCode))
             .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
                 binding.etPairingCode.setText(parsed.code)
                 binding.etReceiverCloudCode.setText(parsed.code)
