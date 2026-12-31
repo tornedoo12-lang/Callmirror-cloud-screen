@@ -94,4 +94,39 @@ class QrPairingCodecTest {
         )
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun verifyAndConsume_rejectsMismatchWithoutConsumingAndAcceptsMatchOnce() {
+        QrPairingCodec.clearConsumedForTest()
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "gateNonce1",
+            keyTag = "DEADBEEF"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 500L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+        var acceptedCount = 0
+
+        // Mismatch must reject, NOT invoke callback, and NOT consume nonce
+        val badResult = QrPairingCodec.verifyAndConsume(parsed, "000000") { acceptedCount++ }
+        org.junit.Assert.assertFalse(badResult)
+        assertEquals(0, acceptedCount)
+        org.junit.Assert.assertFalse(QrPairingCodec.isConsumed("gateNonce1"))
+
+        // Matching code must accept once and consume nonce
+        val okResult = QrPairingCodec.verifyAndConsume(parsed, expected.lowercase()) { acceptedCount++ }
+        org.junit.Assert.assertTrue(okResult)
+        assertEquals(1, acceptedCount)
+        org.junit.Assert.assertTrue(QrPairingCodec.isConsumed("gateNonce1"))
+
+        // Replay attempt with same nonce must fail
+        val replayResult = QrPairingCodec.verifyAndConsume(parsed, expected) { acceptedCount++ }
+        org.junit.Assert.assertFalse(replayResult)
+        assertEquals(1, acceptedCount)
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

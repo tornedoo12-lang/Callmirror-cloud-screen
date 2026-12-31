@@ -48,6 +48,8 @@
     <string name="qr_confirm_message">تأكد أن رمز التأكيد يطابق شاشة هاتف الإرسال:\n\n%1$s</string>
     <string name="qr_confirm_accept">اقترن الآن</string>
     <string name="qr_confirm_cancel">إلغاء</string>
+    <string name="qr_confirm_input_hint">أدخل رمز التأكيد (6 خانات) الظاهر على شاشة هاتف الإرسال:</string>
+    <string name="qr_confirm_mismatch">رمز التأكيد غير مطابق — تم رفض الاقتران.</string>
     <string name="qr_paired_success">تم الاقتران بنجاح! تم حفظ الكود مشفرًا.</string>
     <string name="qr_invalid_or_expired">الباركود غير صالح أو منتهي الصلاحية. اعرض باركود جديدًا على هاتف الإرسال.</string>
     <string name="qr_generate_error">تعذر إنشاء صورة الباركود</string>

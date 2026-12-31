@@ -268,5 +268,16 @@ class OutboxDb private constructor(context: Context) :
             val delay = 15_000L shl exp
             return delay.coerceAtMost(60 * 60 * 1000L)
         }
+
+        data class AttemptOutcome(val state: String, val attempts: Int, val nextDelayMs: Long?)
+
+        /** Pure state transition helper used for unit-testing retry scheduling and loop termination. */
+        fun nextOutcomeAfterAttempt(deliveredLocal: Boolean, acceptedCloud: Boolean, attemptsSoFar: Int): AttemptOutcome {
+            if (deliveredLocal) return AttemptOutcome(STATE_DELIVERED_LOCAL, attemptsSoFar, null)
+            val nextAttempts = attemptsSoFar + 1
+            if (nextAttempts >= MAX_ATTEMPTS) return AttemptOutcome(STATE_FAILED, nextAttempts, null)
+            val state = if (acceptedCloud) STATE_ACCEPTED_CLOUD else STATE_PENDING
+            return AttemptOutcome(state, nextAttempts, computeNextRetryDelayMs(nextAttempts))
+        }
     }
 }

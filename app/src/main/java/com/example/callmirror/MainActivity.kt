@@ -741,25 +741,36 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val confirmCode = parsed.shortConfirmCode(parsed.keyTag)
+        val input = android.widget.EditText(this).apply {
+            hint = getString(R.string.qr_confirm_input_hint)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setPadding(48, 24, 48, 24)
+        }
         AlertDialog.Builder(this)
             .setTitle(R.string.qr_confirm_title)
-            .setMessage(getString(R.string.qr_confirm_message, confirmCode))
+            .setMessage(getString(R.string.qr_confirm_input_hint))
+            .setView(input)
             .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
-                binding.etPairingCode.setText(parsed.code)
-                binding.etReceiverCloudCode.setText(parsed.code)
-                binding.etPort.setText(parsed.port.toString())
-                if (!parsed.ip.isNullOrBlank()) {
-                    binding.etIpAddress1.setText(parsed.ip)
+                val entered = input.text?.toString().orEmpty()
+                val accepted = QrPairingCodec.verifyAndConsume(parsed, entered) {
+                    binding.etPairingCode.setText(parsed.code)
+                    binding.etReceiverCloudCode.setText(parsed.code)
+                    binding.etPort.setText(parsed.port.toString())
+                    if (!parsed.ip.isNullOrBlank()) {
+                        binding.etIpAddress1.setText(parsed.ip)
+                    }
+                    SecurePrefs.setPairingCode(this, parsed.code)
+                    prefs.edit()
+                        .putString("receiver_cloud_code", parsed.code)
+                        .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
+                        .apply()
+                    AppLogger.i(this, "QR", "Pairing completed via verified QR")
+                    Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
                 }
-                SecurePrefs.setPairingCode(this, parsed.code)
-                prefs.edit()
-                    .putString("receiver_cloud_code", parsed.code)
-                    .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
-                    .apply()
-                QrPairingCodec.markConsumed(parsed.nonce)
-                AppLogger.i(this, "QR", "Pairing completed via QR")
-                Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
+                if (!accepted) {
+                    AppLogger.w(this, "QR", "Rejected QR pairing: confirm code mismatch or replayed nonce")
+                    Toast.makeText(this, getString(R.string.qr_confirm_mismatch), Toast.LENGTH_LONG).show()
+                }
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
             .show()

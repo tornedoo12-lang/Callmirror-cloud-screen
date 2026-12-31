@@ -49,6 +49,12 @@ object MessageDispatcher {
         scheduleFlush(context, delayMs = 0L)
     }
 
+    /** Pure decision helper: returns the retry delay to schedule (or null if no retry is needed). */
+    fun nextRetryDelayToSchedule(deliveredLocal: Boolean, nextDelayMs: Long?): Long? {
+        if (deliveredLocal) return null
+        return nextDelayMs
+    }
+
     suspend fun dispatchNow(context: Context, payload: CallPayload): DeliveryResult {
         val db = OutboxDb.get(context)
         if (!db.enqueue(payload)) {
@@ -57,15 +63,16 @@ object MessageDispatcher {
         }
         val res = attemptSend(context, payload)
         db.recordDeliveryResult(payload.id, res.deliveredLocal, res.acceptedCloud, attemptsSoFar = 0)
+        val retryDelay = nextRetryDelayToSchedule(res.deliveredLocal, db.nextScheduledDelayMs())
         when {
             res.deliveredLocal -> AppLogger.i(context, TAG, "Delivered LOCAL ${payload.status} (${payload.id})")
             res.acceptedCloud -> {
                 AppLogger.i(context, TAG, "Accepted CLOUD ${payload.status} (${payload.id}); scheduling local retry")
-                scheduleFlush(context, db.nextScheduledDelayMs() ?: 15_000L)
+                scheduleFlush(context, retryDelay ?: 15_000L)
             }
             else -> {
                 AppLogger.w(context, TAG, "Queued ${payload.status} (${payload.id}) for retry")
-                scheduleFlush(context, db.nextScheduledDelayMs() ?: 15_000L)
+                scheduleFlush(context, retryDelay ?: 15_000L)
             }
         }
         return res

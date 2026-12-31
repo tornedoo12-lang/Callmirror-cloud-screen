@@ -48,6 +48,8 @@
     <string name="qr_confirm_message">Check that this code matches the Transmitter screen:\n\n%1$s</string>
     <string name="qr_confirm_accept">Pair Now</string>
     <string name="qr_confirm_cancel">Cancel</string>
+    <string name="qr_confirm_input_hint">Enter the 6-character code shown on the Transmitter screen:</string>
+    <string name="qr_confirm_mismatch">Confirmation code does not match — pairing rejected.</string>
     <string name="qr_paired_success">Paired successfully! Code saved securely.</string>
     <string name="qr_invalid_or_expired">Invalid or expired QR code. Generate a fresh QR on the Transmitter.</string>
     <string name="qr_generate_error">Failed to generate QR image</string>

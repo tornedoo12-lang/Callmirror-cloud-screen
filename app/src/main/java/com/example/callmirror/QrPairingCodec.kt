@@ -126,6 +126,25 @@ object QrPairingCodec {
         }
     }
 
+    /**
+     * Enforces that the user-entered 6-char confirm code matches the QR's keyTag-bound code
+     * BEFORE running [onAccept] and consuming [parsed.nonce].
+     * Returns false without consuming the nonce or invoking [onAccept] on mismatch or replay.
+     */
+    fun verifyAndConsume(
+        parsed: PairingData,
+        userEnteredCode: String,
+        onAccept: () -> Unit
+    ): Boolean {
+        if (isConsumed(parsed.nonce)) return false
+        val expected = parsed.shortConfirmCode(parsed.keyTag).trim().uppercase()
+        val entered = userEnteredCode.trim().uppercase().replace("-", "").replace(" ", "")
+        if (entered != expected) return false
+        markConsumed(parsed.nonce)
+        onAccept()
+        return true
+    }
+
     private fun urlEnc(s: String): String = URLEncoder.encode(s, "UTF-8")
     private fun urlDec(s: String): String = URLDecoder.decode(s, "UTF-8")
 }
