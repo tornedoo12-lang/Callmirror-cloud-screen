@@ -44,16 +44,30 @@ base64 -w0 callmirror-release.jks > callmirror-release.jks.b64
 - **واجهة زجاجية بـ 4 سمات ألوان (`ThemePrefs`)** ودعم كامل للعربية والإنجليزية (RTL).
 
 ## التوافق والبناء (CI + R8)
-- `minSdk = 26` (Android 8.0 حتى Android 15+)، `compileSdk = 35`، `targetSdk = 35`.
+- `minSdk = 26` (Android 8.0 حتى Android 16+)، `compileSdk = 36`، `targetSdk = 36`.
 - ميزات `camera` و`telephony` و`location.gps` معلّمة `required="false"` لدعم الهواتف والتابلتات.
-- **بناء Release مصغّر بـ R8:** `isMinifyEnabled = true` مع قواعد `-keep` لـ `BouncyCastle` و`ZXing` ← حجم `app-release-unsigned.apk` ≈ **`4.5 MB`** (مقابل `11 MB` في Debug).
+- **بناء Release مصغّر بـ R8:** `isMinifyEnabled = true` مع قواعد `-keep` لـ `BouncyCastle` و`ZXing` ← حجم `app-release-unsigned.apk` ≈ **`4.5 MB`** (مقابل `11 MB` في Debug) و`app-release.aab` ≈ **`5.4 MB`**.
 - تشغيل التحقق الكامل:
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease bundleRelease
 ```
+
+## التثبيت الشخصي (بدون متجر جوجل)
+هذا التطبيق مخصّص **للاستخدام الشخصي الكامل** بدون حذف أي ميزة أو صلاحية لازمة. لأن التطبيق يُثبّت يدويًا خارج متجر جوجل ويستخدم صلاحيات حساسة (مكالمات، إشعارات، SMS، موقع، شاشة)، قد يظهر تحذير **Google Play Protect**.
+
+**طرق التثبيت الصحيحة على أجهزتك الشخصية (بدون أي حيل داخل التطبيق):**
+1. **التثبيت عبر ADB من الكمبيوتر (موصى به):**
+   ```bash
+   adb install -r callmirror-release.apk
+   ```
+   *(استخدام توقيع `Release` ثابت يسمح بتحديث التطبيق فوق النسخة السابقة بدون حذف البيانات أو الإعدادات.)*
+2. **التثبيت اليدوي من الملف (Sideload):**
+   - إذا حجب Play Protect التثبيت، يمكنك إيقاف **فحص التطبيقات** مؤقتًا من إعدادات **Google Play → Play Protect → الإعدادات**، إتمام التثبيت، ثم **إعادة تفعيل Play Protect فورًا**.
+3. **إلغاء الإعدادات المقيدة (Android 13+):**
+   - لتفعيل إذن قراءة الإشعارات أو SMS عند الحاجة: **الإعدادات → التطبيقات → CallMirror → القائمة (⋮) → السماح بالإعدادات المقيدة**.
 
 ## الحدود والصراحة التقنية
 - **صوت المكالمة الخلوية:** غير متاح تقنيًا للتطبيقات العادية (`CAPTURE_AUDIO_OUTPUT`).
 - **خارج الإصدار الحالي (مؤجّل بعد الاختبار الحي):** صوت `WebRTC` الحي، وبث الفيديو الحي `H.264` عبر الشبكة.
-- **التوزيع:** للاستخدام الشخصي أو التثبيت اليدوي (Sideload) / F-Droid بسبب الصلاحيات الحساسة.
+- **التوزيع:** نسخة واحدة كاملة للاستخدام الشخصي على أجهزتك الخاصة فقط (تم صرف النظر عن النشر على Google Play).
 
