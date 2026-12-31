@@ -126,12 +126,13 @@ class TransmitterService : Service() {
     }
 
     private fun startOrStopAutoGpsLoop() {
+        PqSessionManager.init(applicationContext)
         autoGpsJob?.cancel()
-        val enabled = prefs.getBoolean("auto_gps_enabled", true)
+        val enabled = prefs.getBoolean("auto_gps_enabled", false)
         if (!enabled) return
         autoGpsJob = scope.launch {
             AppLogger.i(applicationContext, TAG, "Auto GPS loop started (interval=5m)")
-            while (isRunning && prefs.getBoolean("auto_gps_enabled", true)) {
+            while (isRunning && prefs.getBoolean("auto_gps_enabled", false)) {
                 sendCurrentLocationNow("Auto GPS")
                 kotlinx.coroutines.delay(5 * 60 * 1000L)
             }

@@ -345,10 +345,11 @@ class ReceiverService : Service() {
     private var autoGpsJob: kotlinx.coroutines.Job? = null
 
     private fun startOrStopAutoGpsLoop() {
+        PqSessionManager.init(applicationContext)
         autoGpsJob?.cancel()
-        if (!prefs.getBoolean("auto_gps_enabled", true)) return
+        if (!prefs.getBoolean("auto_gps_enabled", false)) return
         autoGpsJob = scope.launch {
-            while (isRunning && prefs.getBoolean("auto_gps_enabled", true)) {
+            while (isRunning && prefs.getBoolean("auto_gps_enabled", false)) {
                 sendCurrentLocationNow("Auto GPS")
                 delay(5 * 60 * 1000L)
             }

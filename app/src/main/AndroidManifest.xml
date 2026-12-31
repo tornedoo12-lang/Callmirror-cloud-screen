@@ -38,7 +38,6 @@
     <!-- Optional SMS Gateway permissions (requested only if user enables SMS Gateway) -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application

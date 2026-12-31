@@ -13,28 +13,49 @@ object PqSessionManager {
     private const val PREFS_NAME = "call_mirror_prefs"
     private const val PREF_SESSION_KEY = "pq_active_session_key_enc"
     private const val PREF_SESSION_TIME = "pq_active_session_time"
+    private const val PREF_STRICT_MODE = "pq_strict_mode"
     private const val PREF_MLKEM_PUB = "pq_mlkem_pub_b64"
     private const val PREF_X25519_PUB = "pq_x25519_pub_b64"
+
+    @Volatile
+    private var appContext: Context? = null
 
     @Volatile
     private var activeSessionKey: ByteArray? = null
 
     @Volatile
+    private var strictMode: Boolean = false
+
+    @Volatile
     private var localKeyPair: PqKeyExchange.HybridKeyPair? = null
 
+    fun init(context: Context) {
+        appContext = context.applicationContext
+        restoreSessionIfNeeded(context.applicationContext)
+    }
+
     fun hasActiveSession(): Boolean = activeSessionKey != null
+
+    fun isStrictMode(): Boolean = strictMode
 
     fun setSessionKeyForTest(key: ByteArray?) {
         activeSessionKey = key?.copyOf()
     }
 
+    fun setStrictModeForTest(enabled: Boolean) {
+        strictMode = enabled
+    }
+
     fun clearSession(context: Context? = null) {
         activeSessionKey = null
-        if (context != null) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        strictMode = false
+        val ctx = context ?: appContext
+        if (ctx != null) {
+            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .remove(PREF_SESSION_KEY)
                 .remove(PREF_SESSION_TIME)
+                .putBoolean(PREF_STRICT_MODE, false)
                 .apply()
         }
     }
@@ -70,9 +91,11 @@ object PqSessionManager {
     }
 
     fun restoreSessionIfNeeded(context: Context) {
+        if (appContext == null) appContext = context.applicationContext
         if (activeSessionKey != null) return
         try {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            strictMode = prefs.getBoolean(PREF_STRICT_MODE, false)
             val enc = prefs.getString(PREF_SESSION_KEY, null) ?: return
             val b64 = SecurePrefs.decryptString(enc) ?: return
             val key = Base64.getDecoder().decode(b64)
@@ -85,6 +108,7 @@ object PqSessionManager {
 
     private fun persistSessionKey(context: Context, key: ByteArray) {
         activeSessionKey = key.copyOf()
+        strictMode = true
         try {
             val b64 = Base64.getEncoder().encodeToString(key)
             val enc = SecurePrefs.encryptString(b64)
@@ -92,6 +116,7 @@ object PqSessionManager {
                 .edit()
                 .putString(PREF_SESSION_KEY, enc)
                 .putLong(PREF_SESSION_TIME, System.currentTimeMillis())
+                .putBoolean(PREF_STRICT_MODE, true)
                 .apply()
         } catch (_: Exception) {
         }
@@ -144,21 +169,25 @@ object PqSessionManager {
     }
 
     /**
-     * Encrypts plaintext using the active hybrid PQ session key when available (`PQ1:<base64>`),
-     * falling back to legacy pairing-code AES-GCM (`CryptoUtils.encrypt`).
-     * Handshake control messages (`STATUS_PQ_HELLO` / `STATUS_PQ_INIT`) are always encrypted
-     * with the pairing code so peers without a session yet can complete the handshake.
+     * Encrypts plaintext using the active hybrid PQ session key when available (`PQ1:<base64>`).
+     * If Strict PQ mode is enabled (after first successful handshake), refuses silent downgrade to legacy ENC2.
+     * Handshake control messages (`forceLegacy = true`) use pairing-code AES-GCM so peers can (re)establish PQ.
      */
     fun encryptEnvelope(plainJson: String, pairingCode: String, forceLegacy: Boolean = false): String? {
+        appContext?.let { restoreSessionIfNeeded(it) }
         val key = if (forceLegacy) null else activeSessionKey
         if (key != null) {
             val blob = PqKeyExchange.encryptWithSessionKey(plainJson.toByteArray(Charsets.UTF_8), key)
             return PQ_PREFIX + Base64.getEncoder().encodeToString(blob)
         }
+        if (!forceLegacy && strictMode) {
+            return null // Refuse silent downgrade after PQ session was established
+        }
         return CryptoUtils.encrypt(plainJson, pairingCode)
     }
 
     fun decryptEnvelope(wireText: String, pairingCode: String): String? {
+        appContext?.let { restoreSessionIfNeeded(it) }
         if (wireText.startsWith(PQ_PREFIX)) {
             val key = activeSessionKey ?: return null
             return try {
@@ -169,6 +198,12 @@ object PqSessionManager {
                 null
             }
         }
-        return CryptoUtils.decrypt(wireText, pairingCode)
+        val legacyPlain = CryptoUtils.decrypt(wireText, pairingCode) ?: return null
+        if (strictMode) {
+            val status = CallPayload.fromJson(legacyPlain)?.status
+            val isHandshake = status == CallPayload.STATUS_PQ_HELLO || status == CallPayload.STATUS_PQ_INIT
+            if (!isHandshake) return null // Reject non-handshake legacy messages in strict PQ mode
+        }
+        return legacyPlain
     }
 }

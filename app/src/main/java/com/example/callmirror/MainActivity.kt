@@ -278,7 +278,7 @@ class MainActivity : AppCompatActivity() {
             showThemePickerDialog()
         }
 
-        PqSessionManager.restoreSessionIfNeeded(this)
+        PqSessionManager.init(applicationContext)
 
         binding.btnStartPqHandshake.setOnClickListener {
             if (!requireStrongCode()) return@setOnClickListener
@@ -294,8 +294,7 @@ class MainActivity : AppCompatActivity() {
             if (isChecked) {
                 val missing = arrayOf(
                     Manifest.permission.SEND_SMS,
-                    Manifest.permission.RECEIVE_SMS,
-                    Manifest.permission.READ_SMS
+                    Manifest.permission.RECEIVE_SMS
                 ).filter {
                     ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
                 }
@@ -377,7 +376,7 @@ class MainActivity : AppCompatActivity() {
         binding.layoutCloudTransmitCodeBox.visibility = View.VISIBLE
 
         binding.switchArchive.isChecked = prefs.getBoolean("enable_archive", true)
-        binding.switchAutoGps.isChecked = prefs.getBoolean("auto_gps_enabled", true)
+        binding.switchAutoGps.isChecked = prefs.getBoolean("auto_gps_enabled", false)
         binding.switchSound.isChecked = prefs.getBoolean(PREFS_KEY_SOUND, true)
         binding.switchVibration.isChecked = prefs.getBoolean(PREFS_KEY_VIBRATION, true)
         binding.switchMirrorNotifications.isChecked = prefs.getBoolean(PREFS_KEY_MIRROR_NOTIFICATIONS, true)

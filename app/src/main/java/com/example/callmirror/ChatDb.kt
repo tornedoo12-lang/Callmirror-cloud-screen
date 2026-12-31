@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * Sensitive message text is encrypted at rest with Android Keystore via SecurePrefs.
  */
 class ChatDb private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "callmirror_chat.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "callmirror_chat.db", null, 2) {
 
     data class Message(
         val id: String,
@@ -30,6 +30,7 @@ class ChatDb private constructor(context: Context) :
                 text TEXT NOT NULL,
                 lat REAL,
                 lon REAL,
+                coords_enc TEXT,
                 ts INTEGER NOT NULL
             )
             """.trimIndent()
@@ -37,17 +38,23 @@ class ChatDb private constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_chat_ts ON messages(ts)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            runCatching { db.execSQL("ALTER TABLE messages ADD COLUMN coords_enc TEXT") }
+        }
+    }
 
     @Synchronized
     fun add(id: String, direction: String, text: String, lat: Double? = null, lon: Double? = null, ts: Long = System.currentTimeMillis()): Boolean {
         val encText = SecurePrefs.encryptString(text) ?: return false
+        val encCoords = if (lat != null && lon != null) SecurePrefs.encryptString("$lat,$lon") else null
         val cv = ContentValues().apply {
             put("id", id)
             put("direction", direction)
             put("text", encText)
-            if (lat != null) put("lat", lat) else putNull("lat")
-            if (lon != null) put("lon", lon) else putNull("lon")
+            putNull("lat")
+            putNull("lon")
+            if (encCoords != null) put("coords_enc", encCoords) else putNull("coords_enc")
             put("ts", ts)
         }
         writableDatabase.insertWithOnConflict("messages", null, cv, SQLiteDatabase.CONFLICT_IGNORE)
@@ -61,18 +68,27 @@ class ChatDb private constructor(context: Context) :
     fun listAll(): List<Message> {
         val out = mutableListOf<Message>()
         readableDatabase.rawQuery(
-            "SELECT id, direction, text, lat, lon, ts FROM messages ORDER BY ts ASC", null
+            "SELECT id, direction, text, lat, lon, coords_enc, ts FROM messages ORDER BY ts ASC", null
         ).use { c ->
             while (c.moveToNext()) {
                 val dec = SecurePrefs.decryptString(c.getString(2)) ?: continue
+                var lat: Double? = if (c.isNull(3)) null else c.getDouble(3)
+                var lon: Double? = if (c.isNull(4)) null else c.getDouble(4)
+                val coordsEnc = if (c.isNull(5)) null else c.getString(5)
+                if (coordsEnc != null) {
+                    val decCoords = SecurePrefs.decryptString(coordsEnc)
+                    val parts = decCoords?.split(",")
+                    lat = parts?.getOrNull(0)?.toDoubleOrNull()
+                    lon = parts?.getOrNull(1)?.toDoubleOrNull()
+                }
                 out.add(
                     Message(
                         id = c.getString(0),
                         direction = c.getString(1),
                         text = dec,
-                        lat = if (c.isNull(3)) null else c.getDouble(3),
-                        lon = if (c.isNull(4)) null else c.getDouble(4),
-                        ts = c.getLong(5)
+                        lat = lat,
+                        lon = lon,
+                        ts = c.getLong(6)
                     )
                 )
             }

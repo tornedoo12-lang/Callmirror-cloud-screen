@@ -77,6 +77,20 @@ class CryptoUtilsTest {
     }
 
     @Test
+    fun decrypt_acceptsDelayedEventWithFreshSentAt() {
+        val now = System.currentTimeMillis()
+        val eventTs = now - (30 * 60 * 1000L) // 30 minutes ago (Receiver was offline)
+        val original = CallPayload(status = CallPayload.STATUS_RINGING, id = "delayed001", timestamp = eventTs, sentAt = now)
+        val encrypted = CryptoUtils.encrypt(original.toJson(), validCode)!!
+        val decrypted = CryptoUtils.decrypt(encrypted, validCode)
+        assertNotNull(decrypted)
+        val parsed = CallPayload.fromJson(decrypted!!)!!
+        assertEquals("delayed001", parsed.id)
+        assertEquals(eventTs, parsed.timestamp)
+        assertEquals(now, parsed.sentAt)
+    }
+
+    @Test
     fun decrypt_rejectsReplayedMessage() {
         val payload = CallPayload(status = CallPayload.STATUS_PING).toJson()
         val encrypted = CryptoUtils.encrypt(payload, validCode)!!

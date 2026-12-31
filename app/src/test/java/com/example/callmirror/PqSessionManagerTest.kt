@@ -55,4 +55,24 @@ class PqSessionManagerTest {
             PqSessionManager.setSessionKeyForTest(null)
         }
     }
+
+    @Test
+    fun `strict mode blocks silent downgrade and rejects non-handshake legacy ciphertext`() {
+        PqSessionManager.setSessionKeyForTest(null)
+        PqSessionManager.setStrictModeForTest(true)
+        try {
+            val now = System.currentTimeMillis()
+            val normal = """{"status":"chat","text":"hi","timestamp":$now,"sentAt":$now}"""
+            val handshake = """{"status":"pq_hello","text":"abc","timestamp":$now,"sentAt":$now}"""
+
+            assertNull(PqSessionManager.encryptEnvelope(normal, code, forceLegacy = false))
+            val legacyWire = CryptoUtils.encrypt(normal, code)!!
+            assertNull(PqSessionManager.decryptEnvelope(legacyWire, code))
+
+            val hsWire = PqSessionManager.encryptEnvelope(handshake, code, forceLegacy = true)!!
+            assertNotNull(PqSessionManager.decryptEnvelope(hsWire, code))
+        } finally {
+            PqSessionManager.clearSession(null)
+        }
+    }
 }
