@@ -45,7 +45,6 @@
     <string name="qr_dialog_desc">امسحه من هاتف الاستقبال. صالح لمدة 5 دقائق.\nرمز التأكيد: %1$s</string>
     <string name="qr_scan_prompt">وجّه الكاميرا إلى باركود هاتف الإرسال</string>
     <string name="qr_confirm_title">تأكيد الاقتران</string>
-    <string name="qr_confirm_message">تأكد أن رمز التأكيد يطابق شاشة هاتف الإرسال:\n\n%1$s</string>
     <string name="qr_confirm_accept">اقترن الآن</string>
     <string name="qr_confirm_cancel">إلغاء</string>
     <string name="qr_confirm_input_hint">أدخل رمز التأكيد (6 خانات) الظاهر على شاشة هاتف الإرسال:</string>

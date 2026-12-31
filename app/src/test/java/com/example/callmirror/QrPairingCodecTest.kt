@@ -129,4 +129,45 @@ class QrPairingCodecTest {
         assertEquals(1, acceptedCount)
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun verifyAndConsume_exceptionInOnAcceptDoesNotConsumeNonceAndAllowsRetry() {
+        QrPairingCodec.clearConsumedForTest()
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "retryNonce1",
+            keyTag = "CAFEBABE"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 200L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+
+        // First attempt throws inside onAccept -> nonce MUST NOT be consumed
+        var threw = false
+        try {
+            QrPairingCodec.verifyAndConsume(parsed, expected) {
+                throw IllegalStateException("Simulated keystore write failure")
+            }
+        } catch (_: IllegalStateException) {
+            threw = true
+        }
+        org.junit.Assert.assertTrue(threw)
+        org.junit.Assert.assertFalse(QrPairingCodec.isConsumed("retryNonce1"))
+
+        // Second attempt succeeds -> nonce is now consumed once
+        var savedCount = 0
+        val retryOk = QrPairingCodec.verifyAndConsume(parsed, expected) { savedCount++ }
+        org.junit.Assert.assertTrue(retryOk)
+        assertEquals(1, savedCount)
+        org.junit.Assert.assertTrue(QrPairingCodec.isConsumed("retryNonce1"))
+
+        // Third attempt (replay) must fail
+        val replay = QrPairingCodec.verifyAndConsume(parsed, expected) { savedCount++ }
+        org.junit.Assert.assertFalse(replay)
+        assertEquals(1, savedCount)
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

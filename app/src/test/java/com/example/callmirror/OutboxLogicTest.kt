@@ -61,4 +61,36 @@ class OutboxLogicTest {
         assertEquals(OutboxDb.MAX_ATTEMPTS, failed.attempts)
         org.junit.Assert.assertNull(failed.nextDelayMs)
     }
+
+    @Test
+    fun recordDeliveryResult_usesProductionPathForAllStatesAndBackoff() {
+        val baseTime = 1_700_000_000_000L
+
+        // 1) Cloud accepted, local ACK missing -> STATE_ACCEPTED_CLOUD, backoff 15s
+        val first = OutboxDb.buildDeliveryResultFields(deliveredLocal = false, acceptedCloud = true, attemptsSoFar = 0, nowMs = baseTime)
+        assertEquals(OutboxDb.STATE_ACCEPTED_CLOUD, first["state"])
+        assertEquals(1, first["attempts"])
+        assertEquals(1, first["accepted_cloud"])
+        assertEquals("awaiting_local_ack", first["last_error"])
+        assertEquals(baseTime + 15_000L, first["next_at"])
+
+        // 2) Second cloud-only attempt -> backoff grows to 30s
+        val second = OutboxDb.buildDeliveryResultFields(deliveredLocal = false, acceptedCloud = true, attemptsSoFar = 1, nowMs = baseTime)
+        assertEquals(OutboxDb.STATE_ACCEPTED_CLOUD, second["state"])
+        assertEquals(2, second["attempts"])
+        assertEquals(baseTime + 30_000L, second["next_at"])
+
+        // 3) Local ACK arrives -> STATE_DELIVERED_LOCAL with no next_at scheduled
+        val delivered = OutboxDb.buildDeliveryResultFields(deliveredLocal = true, acceptedCloud = true, attemptsSoFar = 2, nowMs = baseTime)
+        assertEquals(OutboxDb.STATE_DELIVERED_LOCAL, delivered["state"])
+        assertEquals(1, delivered["delivered_local"])
+        org.junit.Assert.assertNull(delivered["next_at"])
+        org.junit.Assert.assertNull(delivered["last_error"])
+
+        // 4) Reaches MAX_ATTEMPTS without local ACK -> STATE_FAILED with no next_at scheduled
+        val failed = OutboxDb.buildDeliveryResultFields(deliveredLocal = false, acceptedCloud = true, attemptsSoFar = OutboxDb.MAX_ATTEMPTS - 1, nowMs = baseTime)
+        assertEquals(OutboxDb.STATE_FAILED, failed["state"])
+        assertEquals(OutboxDb.MAX_ATTEMPTS, failed["attempts"])
+        org.junit.Assert.assertNull(failed["next_at"])
+    }
 }

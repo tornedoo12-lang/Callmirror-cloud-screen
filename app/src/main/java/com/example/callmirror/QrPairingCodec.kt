@@ -128,7 +128,7 @@ object QrPairingCodec {
 
     /**
      * Enforces that the user-entered 6-char confirm code matches the QR's keyTag-bound code
-     * BEFORE running [onAccept] and consuming [parsed.nonce].
+     * BEFORE running [onAccept], and consumes [parsed.nonce] only after [onAccept] succeeds.
      * Returns false without consuming the nonce or invoking [onAccept] on mismatch or replay.
      */
     fun verifyAndConsume(
@@ -140,8 +140,8 @@ object QrPairingCodec {
         val expected = parsed.shortConfirmCode(parsed.keyTag).trim().uppercase()
         val entered = userEnteredCode.trim().uppercase().replace("-", "").replace(" ", "")
         if (entered != expected) return false
-        markConsumed(parsed.nonce)
         onAccept()
+        markConsumed(parsed.nonce)
         return true
     }
 
