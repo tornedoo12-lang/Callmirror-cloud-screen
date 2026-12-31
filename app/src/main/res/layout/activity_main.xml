@@ -247,6 +247,15 @@
                         android:checked="true"
                         android:text="@string/switch_auto_gps_tx"
                         android:textColor="@color/text_primary" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchSmsGateway"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:checked="false"
+                        android:text="@string/switch_sms_gateway"
+                        android:textColor="@color/text_primary" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -647,6 +656,17 @@
             android:layout_marginTop="8dp"
             android:backgroundTint="@color/card_border"
             android:text="@string/btn_theme_picker"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
+        <!-- Post-Quantum Hybrid Key Exchange Button -->
+        <Button
+            android:id="@+id/btnStartPqHandshake"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_pq_handshake"
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 

@@ -74,7 +74,8 @@ class CloudMirrorManager(
                 Log.w(TAG, "Not sending to cloud: pairing code missing or too short")
                 return false
             }
-            val secure = CryptoUtils.encrypt(payload.toJson(), pairingCode) ?: return false
+            val isHandshake = payload.status == CallPayload.STATUS_PQ_HELLO || payload.status == CallPayload.STATUS_PQ_INIT
+            val secure = PqSessionManager.encryptEnvelope(payload.toJson(), pairingCode, forceLegacy = isHandshake) ?: return false
             return try {
                 val reqBuilder = Request.Builder()
                     .url("${endpoint.httpBase}/${CryptoUtils.topicFor(pairingCode)}")
@@ -121,7 +122,7 @@ class CloudMirrorManager(
                     if (eventTime > lastEventTimeSec) lastEventTimeSec = eventTime
                     val code = currentPairingCode ?: return
                     // Only authenticated + encrypted messages are accepted.
-                    val plain = CryptoUtils.decrypt(json.optString("message"), code) ?: return
+                    val plain = PqSessionManager.decryptEnvelope(json.optString("message"), code) ?: return
                     val payload = CallPayload.fromJson(plain) ?: return
                     onMessageReceived?.invoke(payload)
                 } catch (e: Exception) {

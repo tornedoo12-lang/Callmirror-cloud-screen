@@ -47,6 +47,11 @@ class LogActivity : AppCompatActivity() {
     private fun renderLogs() {
         val sb = StringBuilder()
         val kb = ScreenShareService.cloudBytesSent / 1024L
+        PqSessionManager.restoreSessionIfNeeded(this)
+        val pqState = if (PqSessionManager.hasActiveSession()) "PQ HYBRID ACTIVE (ML-KEM-768 + X25519)" else "LEGACY PAIRING-CODE (TAP PQ HANDSHAKE)"
+        sb.appendLine("=== Security: $pqState ===")
+        sb.appendLine("=== Video: ${ScreenCodecSupport.summaryLabel()} ===")
+        sb.appendLine("=== SMS Gateway: ${if (SmsGateway.isEnabled(this)) "ENABLED" else "OFF"} ===")
         sb.appendLine("=== ${getString(R.string.cloud_screen_usage_header, ScreenShareService.cloudFramesSent, kb)} ===")
         sb.appendLine()
 

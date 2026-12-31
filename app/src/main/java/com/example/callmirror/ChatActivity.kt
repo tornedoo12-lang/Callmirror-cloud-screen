@@ -81,6 +81,9 @@ class ChatActivity : AppCompatActivity() {
         val btnSend = findViewById<Button>(R.id.btnSendChat)
         val btnLoc = findViewById<Button>(R.id.btnSendLocation)
         val btnClear = findViewById<Button>(R.id.btnClearChat)
+        val btnHistory = findViewById<Button>(R.id.btnLocationHistory)
+
+        btnHistory.setOnClickListener { showLocationHistoryDialog() }
 
         listView.adapter = adapter
         listView.setOnItemClickListener { _, _, pos, _ ->
@@ -139,11 +142,51 @@ class ChatActivity : AppCompatActivity() {
             lon = loc.longitude
         )
         db.add(payload.id, ChatDb.DIR_OUT, label, loc.latitude, loc.longitude, payload.timestamp)
+        LocationHistoryDb(applicationContext).record(loc.latitude, loc.longitude, label, payload.timestamp)
         renderMessages()
         scope.launch {
             MessageDispatcher.dispatchNow(applicationContext, payload)
         }
         Toast.makeText(this, R.string.location_sent, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showLocationHistoryDialog() {
+        val points = LocationHistoryDb(this).listRecent(30)
+        val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+        val items = points.map { p ->
+            "${fmt.format(Date(p.timestamp))} • %.5f, %.5f (%s)".format(Locale.US, p.lat, p.lon, p.source)
+        }.toTypedArray()
+        val prefs = getSharedPreferences("call_mirror_prefs", MODE_PRIVATE)
+        val gfEnabled = prefs.getBoolean("geofence_enabled", false)
+
+        val builder = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.location_history_title)
+        if (items.isEmpty()) {
+            builder.setMessage(R.string.location_history_empty)
+        } else {
+            builder.setItems(items) { _, which ->
+                val p = points[which]
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(LocationHelper.formatGeoUri(p.lat, p.lon)))) }
+            }
+            val latest = points.first()
+            builder.setPositiveButton(R.string.geofence_set_here) { _, _ ->
+                prefs.edit()
+                    .putBoolean("geofence_enabled", true)
+                    .putFloat("geofence_lat", latest.lat.toFloat())
+                    .putFloat("geofence_lon", latest.lon.toFloat())
+                    .putFloat("geofence_radius", 250f)
+                    .putBoolean("geofence_inside", true)
+                    .apply()
+                Toast.makeText(this, R.string.geofence_set_here, Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (gfEnabled) {
+            builder.setNeutralButton(R.string.geofence_disabled) { _, _ ->
+                prefs.edit().putBoolean("geofence_enabled", false).apply()
+                Toast.makeText(this, R.string.geofence_disabled, Toast.LENGTH_SHORT).show()
+            }
+        }
+        builder.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun renderMessages() {

@@ -278,8 +278,33 @@ class ReceiverService : Service() {
                 if (!LocationHelper.isValidCoordinate(lat, lon)) return
                 val label = payload.text ?: getString(R.string.location_shared_label)
                 ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, label, lat, lon, payload.timestamp)
+                LocationHistoryDb(applicationContext).record(lat, lon, label, payload.timestamp)
+                checkGeofenceAndNotify(lat, lon)
                 AppLogger.i(this, TAG, "Received LOCATION (${payload.id})")
                 showMirroredNotification(getString(R.string.app_name), label, "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+            }
+            CallPayload.STATUS_SMS_INCOMING -> {
+                val from = payload.number ?: "SMS"
+                val body = payload.text ?: return
+                saveToArchive(ArchiveDb.TYPE_NOTIFICATION, "SMS", from, body, from)
+                AppLogger.i(this, TAG, "Received SMS_INCOMING (${payload.id})")
+                showMirroredNotification("SMS", from, body)
+            }
+            CallPayload.STATUS_PQ_HELLO -> {
+                val code = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
+                    ?: SecurePrefs.getPairingCode(this)
+                val init = PqSessionManager.handleHelloPayload(applicationContext, payload, code)
+                if (init != null) {
+                    MessageDispatcher.enqueueAndSchedule(applicationContext, init)
+                    AppLogger.i(this, TAG, "PQ Hybrid session established (initiator)")
+                }
+            }
+            CallPayload.STATUS_PQ_INIT -> {
+                val code = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
+                    ?: SecurePrefs.getPairingCode(this)
+                if (PqSessionManager.handleInitPayload(applicationContext, payload, code)) {
+                    AppLogger.i(this, TAG, "PQ Hybrid session established (responder)")
+                }
             }
             CallPayload.STATUS_CMD_REQUEST_LOCATION -> {
                 AppLogger.i(this, TAG, "Received GPS request from Controller")
@@ -291,6 +316,29 @@ class ReceiverService : Service() {
                 AppLogger.i(this, TAG, "Controller set auto GPS tracking: $enable")
                 startOrStopAutoGpsLoop()
             }
+        }
+    }
+
+    private fun checkGeofenceAndNotify(lat: Double, lon: Double) {
+        val enabled = prefs.getBoolean("geofence_enabled", false)
+        if (!enabled) return
+        val centerLat = prefs.getFloat("geofence_lat", 0f).toDouble()
+        val centerLon = prefs.getFloat("geofence_lon", 0f).toDouble()
+        val radius = prefs.getFloat("geofence_radius", 250f).toDouble()
+        val cfg = GeofenceHelper.GeofenceConfig(enabled, centerLat, centerLon, radius)
+        val wasInside = if (prefs.contains("geofence_inside")) prefs.getBoolean("geofence_inside", false) else null
+        val (nowInside, transition) = GeofenceHelper.detectTransition(wasInside, lat, lon, cfg)
+        prefs.edit().putBoolean("geofence_inside", nowInside).apply()
+        when (transition) {
+            GeofenceHelper.Transition.ENTER -> {
+                AppLogger.i(this, TAG, "Geofence ENTER")
+                showMirroredNotification(getString(R.string.app_name), getString(R.string.geofence_enter_title), "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+            }
+            GeofenceHelper.Transition.EXIT -> {
+                AppLogger.i(this, TAG, "Geofence EXIT")
+                showMirroredNotification(getString(R.string.app_name), getString(R.string.geofence_exit_title), "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+            }
+            GeofenceHelper.Transition.NONE -> {}
         }
     }
 

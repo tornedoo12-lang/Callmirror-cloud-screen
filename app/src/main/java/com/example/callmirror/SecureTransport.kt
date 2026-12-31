@@ -27,7 +27,8 @@ object SecureTransport {
             Log.w(TAG, "Not sending: pairing code missing or too short")
             return false
         }
-        val encrypted = CryptoUtils.encrypt(payload.toJson(), code) ?: return false
+        val isHandshake = payload.status == CallPayload.STATUS_PQ_HELLO || payload.status == CallPayload.STATUS_PQ_INIT
+        val encrypted = PqSessionManager.encryptEnvelope(payload.toJson(), code, forceLegacy = isHandshake) ?: return false
         var socket: Socket? = null
         return try {
             socket = Socket()
@@ -62,7 +63,7 @@ object SecureTransport {
         return try {
             socket.soTimeout = READ_TIMEOUT_MS
             val line = readBoundedLine(socket.getInputStream()) ?: return null
-            val plain = CryptoUtils.decrypt(line.trim(), code) ?: return null
+            val plain = PqSessionManager.decryptEnvelope(line.trim(), code) ?: return null
             val payload = CallPayload.fromJson(plain) ?: return null
             try {
                 val writer = PrintWriter(OutputStreamWriter(socket.getOutputStream(), "UTF-8"), true)

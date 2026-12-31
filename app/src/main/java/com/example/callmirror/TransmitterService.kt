@@ -149,6 +149,7 @@ class TransmitterService : Service() {
                 lon = loc.longitude
             )
             MessageDispatcher.dispatchNow(applicationContext, payload)
+            LocationHistoryDb(applicationContext).record(loc.latitude, loc.longitude, label)
             AppLogger.i(applicationContext, TAG, "Sent automatic GPS location (${payload.id})")
         }
     }
@@ -156,6 +157,24 @@ class TransmitterService : Service() {
     private fun handleRemoteCommand(payload: CallPayload) {
         if (!OutboxDb.get(applicationContext).markSeenIfNew(payload.id)) return
         when (payload.status) {
+            CallPayload.STATUS_PQ_HELLO -> {
+                val code = SecurePrefs.getPairingCode(applicationContext)
+                val init = PqSessionManager.handleHelloPayload(applicationContext, payload, code)
+                if (init != null) {
+                    MessageDispatcher.enqueueAndSchedule(applicationContext, init)
+                    AppLogger.i(applicationContext, TAG, "PQ Hybrid session established (initiator)")
+                }
+            }
+            CallPayload.STATUS_PQ_INIT -> {
+                val code = SecurePrefs.getPairingCode(applicationContext)
+                if (PqSessionManager.handleInitPayload(applicationContext, payload, code)) {
+                    AppLogger.i(applicationContext, TAG, "PQ Hybrid session established (responder)")
+                }
+            }
+            CallPayload.STATUS_SMS_SEND -> {
+                val ok = SmsGateway.sendSms(applicationContext, payload.number, payload.text)
+                AppLogger.i(applicationContext, TAG, "Remote SMS_SEND handled: ok=$ok")
+            }
             CallPayload.STATUS_REJECT -> {
                 Log.d(TAG, "Received authenticated REJECT command")
                 AppLogger.i(applicationContext, TAG, "Received remote REJECT command")

@@ -198,4 +198,14 @@
     <string name="switch_auto_gps_rx">🛰 إرسال موقع GPS تلقائيًا للمتحكم (كل 5 دقائق)</string>
     <string name="switch_remote_gps_ctrl">🛰 تفعيل التتبع التلقائي للـ GPS (المستقبل)</string>
     <string name="btn_request_location_ctrl">📍 طلب موقع الجهاز المستقبل الآن</string>
+    <string name="switch_sms_gateway">✉️ بوابة الرسائل القصيرة SMS (تحويل وإرسال عن بُعد)</string>
+    <string name="btn_pq_handshake">🛡️ بدء مصافحة ما بعد الكم (ML-KEM-768)</string>
+    <string name="toast_pq_hello_sent">تم بدء مصافحة ما بعد الكم — بانتظار رد الجهاز الآخر</string>
+    <string name="geofence_enter_title">تنبيه نطاق جغرافي: دخول المنطقة</string>
+    <string name="geofence_exit_title">تنبيه نطاق جغرافي: مغادرة المنطقة</string>
+    <string name="btn_location_history">🗺️ السجل / النطاق</string>
+    <string name="location_history_title">سجل مسار GPS</string>
+    <string name="location_history_empty">لا توجد نقاط GPS مسجّلة بعد.</string>
+    <string name="geofence_set_here">ضبط آخر موقع كـ Geofence (250 متر)</string>
+    <string name="geofence_disabled">تعطيل النطاق الجغرافي</string>
 </resources>
