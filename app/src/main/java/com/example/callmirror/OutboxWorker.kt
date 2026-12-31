@@ -15,6 +15,7 @@ class OutboxWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        PqSessionManager.init(applicationContext)
         val db = OutboxDb.get(applicationContext)
         val due = db.getDueItems()
         for (item in due) {

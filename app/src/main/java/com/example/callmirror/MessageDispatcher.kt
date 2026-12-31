@@ -59,7 +59,10 @@ object MessageDispatcher {
         db.recordDeliveryResult(payload.id, res.deliveredLocal, res.acceptedCloud, attemptsSoFar = 0)
         when {
             res.deliveredLocal -> AppLogger.i(context, TAG, "Delivered LOCAL ${payload.status} (${payload.id})")
-            res.acceptedCloud -> AppLogger.i(context, TAG, "Accepted CLOUD ${payload.status} (${payload.id})")
+            res.acceptedCloud -> {
+                AppLogger.i(context, TAG, "Accepted CLOUD ${payload.status} (${payload.id}); scheduling local retry")
+                scheduleFlush(context, db.nextScheduledDelayMs() ?: 15_000L)
+            }
             else -> {
                 AppLogger.w(context, TAG, "Queued ${payload.status} (${payload.id}) for retry")
                 scheduleFlush(context, db.nextScheduledDelayMs() ?: 15_000L)

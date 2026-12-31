@@ -52,9 +52,10 @@ object QrPairingCodec {
         val ip: String?,
         val port: Int,
         val expiresAtMs: Long,
-        val nonce: String? = null
+        val nonce: String? = null,
+        val keyTag: String? = null
     ) {
-        fun shortConfirmCode(peerKeyTag: String? = null): String {
+        fun shortConfirmCode(peerKeyTag: String? = keyTag): String {
             val input = if (peerKeyTag.isNullOrBlank()) {
                 CryptoUtils.normalizeCode(code)
             } else {
@@ -72,7 +73,8 @@ object QrPairingCodec {
         port: Int = 8080,
         nowMs: Long = System.currentTimeMillis(),
         ttlMs: Long = DEFAULT_TTL_MS,
-        nonce: String? = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        nonce: String? = java.util.UUID.randomUUID().toString().replace("-", "").take(12),
+        keyTag: String? = null
     ): String {
         require(CryptoUtils.isStrongCode(code)) { "Pairing code is not strong enough" }
         val exp = nowMs + ttlMs
@@ -86,6 +88,9 @@ object QrPairingCodec {
         }
         if (!nonce.isNullOrBlank()) {
             params.add("n=${urlEnc(nonce.trim())}")
+        }
+        if (!keyTag.isNullOrBlank()) {
+            params.add("k=${urlEnc(keyTag.trim())}")
         }
         return "$SCHEME://$HOST?${params.joinToString("&")}"
     }
@@ -111,10 +116,11 @@ object QrPairingCodec {
             if (nowMs > exp + clockSkewMs) return null
             val nonce = map["n"]?.trim()?.takeIf { it.isNotEmpty() }
             if (isConsumed(nonce)) return null
+            val keyTag = map["k"]?.trim()?.takeIf { it.isNotEmpty() }
             val port = map["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
             val ip = map["ip"]?.trim()?.takeIf { it.isNotEmpty() }
 
-            PairingData(code = code, ip = ip, port = port, expiresAtMs = exp, nonce = nonce)
+            PairingData(code = code, ip = ip, port = port, expiresAtMs = exp, nonce = nonce, keyTag = keyTag)
         } catch (_: Exception) {
             null
         }

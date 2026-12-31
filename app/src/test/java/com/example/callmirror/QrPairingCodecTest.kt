@@ -72,4 +72,26 @@ class QrPairingCodecTest {
         assertNull(QrPairingCodec.decode(uri, nowMs = now + 1000L))
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun encodeDecode_keyTagProducesIdenticalConfirmCodeOnBothScreens() {
+        QrPairingCodec.clearConsumedForTest()
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "tagnonce1",
+            keyTag = "A1B2C3D4"
+        )
+        val senderParsed = QrPairingCodec.decode(uri, nowMs = now + 100L)!!
+        val receiverParsed = QrPairingCodec.decode(uri, nowMs = now + 2000L)!!
+        assertEquals("A1B2C3D4", receiverParsed.keyTag)
+        assertEquals(
+            senderParsed.shortConfirmCode(senderParsed.keyTag),
+            receiverParsed.shortConfirmCode(receiverParsed.keyTag)
+        )
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

@@ -688,7 +688,8 @@ class MainActivity : AppCompatActivity() {
         saveInputs()
         val localIp = NetworkUtils.getLocalIpAddress(this)
         val port = binding.etPort.text.toString().trim().toIntOrNull() ?: 8080
-        val uri = QrPairingCodec.encode(code = code, ip = localIp, port = port)
+        val senderKeyTag = PqSessionManager.localPublicKeyTag(this)
+        val uri = QrPairingCodec.encode(code = code, ip = localIp, port = port, keyTag = senderKeyTag)
         val parsed = QrPairingCodec.decode(uri) ?: return
 
         try {
@@ -703,7 +704,7 @@ class MainActivity : AppCompatActivity() {
                 adjustViewBounds = true
             }
             val desc = TextView(this).apply {
-                text = getString(R.string.qr_dialog_desc, parsed.shortConfirmCode())
+                text = getString(R.string.qr_dialog_desc, parsed.shortConfirmCode(parsed.keyTag))
                 gravity = Gravity.CENTER
                 setPadding(0, 24, 0, 0)
             }
@@ -740,7 +741,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val confirmCode = parsed.shortConfirmCode(PqSessionManager.localPublicKeyTag(this))
+        val confirmCode = parsed.shortConfirmCode(parsed.keyTag)
         AlertDialog.Builder(this)
             .setTitle(R.string.qr_confirm_title)
             .setMessage(getString(R.string.qr_confirm_message, confirmCode))
