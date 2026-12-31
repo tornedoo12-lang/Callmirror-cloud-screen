@@ -144,29 +144,25 @@ class OutboxDb private constructor(context: Context) :
     }
 
     @Synchronized
-    fun recordDeliveryResult(id: String, deliveredLocal: Boolean, acceptedCloud: Boolean, attemptsSoFar: Int) {
-        if (deliveredLocal) {
-            val cv = ContentValues().apply {
-                put("state", STATE_DELIVERED_LOCAL)
-                put("delivered_local", 1)
-                if (acceptedCloud) put("accepted_cloud", 1)
-                putNull("last_error")
+    fun recordDeliveryResult(
+        id: String,
+        deliveredLocal: Boolean,
+        acceptedCloud: Boolean,
+        attemptsSoFar: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val fields = buildDeliveryResultFields(deliveredLocal, acceptedCloud, attemptsSoFar, nowMs)
+        val cv = ContentValues().apply {
+            for ((k, v) in fields) {
+                when (v) {
+                    null -> putNull(k)
+                    is Int -> put(k, v)
+                    is Long -> put(k, v)
+                    is String -> put(k, v)
+                }
             }
-            writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
-        } else if (acceptedCloud) {
-            val nextAttempts = attemptsSoFar + 1
-            val now = System.currentTimeMillis()
-            val cv = ContentValues().apply {
-                put("accepted_cloud", 1)
-                put("attempts", nextAttempts)
-                put("state", if (nextAttempts >= MAX_ATTEMPTS) STATE_FAILED else STATE_ACCEPTED_CLOUD)
-                put("next_at", now + computeNextRetryDelayMs(nextAttempts))
-                put("last_error", "awaiting_local_ack")
-            }
-            writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
-        } else {
-            markAttemptFailed(id, attemptsSoFar, "unreachable")
         }
+        writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
     }
 
     @Synchronized
@@ -278,6 +274,38 @@ class OutboxDb private constructor(context: Context) :
             if (nextAttempts >= MAX_ATTEMPTS) return AttemptOutcome(STATE_FAILED, nextAttempts, null)
             val state = if (acceptedCloud) STATE_ACCEPTED_CLOUD else STATE_PENDING
             return AttemptOutcome(state, nextAttempts, computeNextRetryDelayMs(nextAttempts))
+        }
+
+        /** Single source of truth for the column updates written by [recordDeliveryResult]. */
+        fun buildDeliveryResultFields(
+            deliveredLocal: Boolean,
+            acceptedCloud: Boolean,
+            attemptsSoFar: Int,
+            nowMs: Long
+        ): Map<String, Any?> {
+            val outcome = nextOutcomeAfterAttempt(deliveredLocal, acceptedCloud, attemptsSoFar)
+            val delayMs = MessageDispatcher.nextRetryDelayToSchedule(deliveredLocal, outcome.nextDelayMs)
+            val fields = linkedMapOf<String, Any?>(
+                "state" to outcome.state,
+                "attempts" to outcome.attempts
+            )
+            if (deliveredLocal) {
+                fields["delivered_local"] = 1
+                if (acceptedCloud) fields["accepted_cloud"] = 1
+                fields["last_error"] = null
+            } else if (acceptedCloud) {
+                fields["accepted_cloud"] = 1
+                fields["last_error"] = "awaiting_local_ack"
+                if (delayMs != null) {
+                    fields["next_at"] = nowMs + delayMs
+                }
+            } else {
+                fields["last_error"] = "unreachable"
+                if (delayMs != null) {
+                    fields["next_at"] = nowMs + delayMs
+                }
+            }
+            return fields
         }
     }
 }
