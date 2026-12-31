@@ -1,9 +1,9 @@
-# CallMirror Cloud & Screen (`v1.2.4`)
+# CallMirror Cloud & Screen (`v1.2.5`)
 
 تطبيق أندرويد (Kotlin) لعكس المكالمات الواردة وإشعارات التطبيقات من هاتف الشريحة (**المرسل**) إلى هاتف/تابلت آخر (**المستقبل** — حتى 4 أجهزة محليًا عبر Wi-Fi / Hotspot أو عبر السحابة `ntfy.sh` / سيرفر `ntfy` خاص).
 
-- **معرّف الحزمة الثابت (`applicationId`):** `io.github.tornedoo12.callmirror`
-- **سياسة الخصوصية وتبرير الصلاحيات:** راجع [PRIVACY.md](PRIVACY.md).
+- **معرّف الحزمة الثابت (`applicationId`):** `io.github.tornedoo12.callmirror` (`targetSdk = 36`, `versionCode = 8`)
+- **سياسة الخصوصية وتبرير الصلاحيات:** راجع [PRIVACY.md](PRIVACY.md) و[إعلانات Google Play Console](PLAY_STORE_DECLARATIONS.md).
 
 ## التوقيع الثابت (`Release Keystore`) وPlay Protect
 لتجنّب تسليم نسخ `Debug` وتقليل تحذيرات Google Play Protect، يتم بناء نسخة **Release موقّعة بـ R8** تلقائيًا من GitHub Actions CI عند إضافة الأسرار التالية في **Settings → Secrets and variables → Actions**:

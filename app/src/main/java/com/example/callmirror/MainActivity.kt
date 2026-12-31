@@ -278,6 +278,10 @@ class MainActivity : AppCompatActivity() {
             showThemePickerDialog()
         }
 
+        binding.btnPermissionsInfo.setOnClickListener {
+            showPermissionsInfoDialog()
+        }
+
         PqSessionManager.init(applicationContext)
         QrPairingCodec.configureNoncePersistence(
             load = { prefs.getStringSet("qr_consumed_nonces", emptySet())?.toSet() ?: emptySet() },
@@ -945,6 +949,35 @@ class MainActivity : AppCompatActivity() {
                 recreate()
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
+    }
+
+    private fun showPermissionsInfoDialog() {
+        fun mark(granted: Boolean) = if (granted) "✓" else "✗"
+        val phoneOk = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+        val contactsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val cameraOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val locOk = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val smsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        val overlayOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.canDrawOverlays(this) else true
+        val notifOk = isNotificationServiceEnabled()
+
+        val body = getString(
+            R.string.permissions_dialog_body,
+            mark(phoneOk),
+            mark(contactsOk),
+            mark(cameraOk),
+            mark(locOk),
+            mark(smsOk),
+            mark(notifOk && overlayOk)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.permissions_dialog_title)
+            .setMessage(body)
+            .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 

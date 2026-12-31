@@ -208,4 +208,7 @@
     <string name="location_history_empty">No recorded GPS points yet.</string>
     <string name="geofence_set_here">Set latest point as Geofence (250m)</string>
     <string name="geofence_disabled">Disable Geofence</string>
+    <string name="btn_permissions_info">🔐 Permissions &amp; Privacy Guide</string>
+    <string name="permissions_dialog_title">Permissions &amp; Privacy</string>
+    <string name="permissions_dialog_body">CallMirror has no backend server, no ads, and encrypts everything between your own devices (ML-KEM-768 + X25519 + AES-256-GCM).\n\n• Phone &amp; Call Log: %1$s — Detect incoming calls and show caller ID on your paired device.\n• Contacts: %2$s — Show caller name locally.\n• Camera (QR): %3$s — Only when scanning pairing QR.\n• Location (GPS): %4$s — Off by default; requested only when enabled or shared.\n• SMS Gateway: %5$s — Off by default; forward/send SMS only when enabled.\n• Notifications &amp; Overlay: %6$s — Mirror alerts and full-screen ring on Receiver.\n\nPackage: io.github.tornedoo12.callmirror</string>
 </resources>

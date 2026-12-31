@@ -670,6 +670,17 @@
             android:textAllCaps="false"
             android:textColor="@color/text_primary" />
 
+        <!-- Permissions & Privacy Rationale Button -->
+        <Button
+            android:id="@+id/btnPermissionsInfo"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:backgroundTint="@color/card_border"
+            android:text="@string/btn_permissions_info"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary" />
+
         <TextView
             android:id="@+id/tvBottomNetworkHint"
             android:layout_width="match_parent"

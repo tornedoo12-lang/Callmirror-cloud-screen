@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.example.callmirror"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.tornedoo12.callmirror"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.4"
+        targetSdk = 36
+        versionCode = 8
+        versionName = "1.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

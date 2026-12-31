@@ -144,7 +144,11 @@ class ScreenShareService : Service() {
 
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val proj = mpm.getMediaProjection(resultCode, data)
+            val proj = mpm.getMediaProjection(resultCode, data) ?: run {
+                Log.e(TAG, "MediaProjection returned null")
+                stopSelf()
+                return START_NOT_STICKY
+            }
             projection = proj
 
             val thread = HandlerThread("cm-screen").also { it.start() }
