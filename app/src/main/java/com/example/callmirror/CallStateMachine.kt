@@ -26,12 +26,17 @@ class CallStateMachine(
                 Transition(CallPayload.STATUS_RINGING, id)
             }
             "OFFHOOK" -> {
-                val id = currentCallId ?: idGenerator().also { currentCallId = it }
+                if (!wasRinging || currentCallId == null) return null
+                val id = currentCallId ?: return null
                 wasAnswered = true
                 Transition(CallPayload.STATUS_ANSWERED, id)
             }
             "IDLE" -> {
-                val id = currentCallId ?: idGenerator()
+                if (!wasRinging && currentCallId == null) {
+                    reset()
+                    return null
+                }
+                val id = currentCallId ?: return null
                 val status = if (wasRinging && !wasAnswered) {
                     CallPayload.STATUS_MISSED
                 } else {

@@ -15,7 +15,8 @@ data class CallPayload(
     val version: Int = PROTOCOL_VERSION,
     val lat: Double? = null,
     val lon: Double? = null,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val sentAt: Long = timestamp
 ) {
     fun toJson(): String {
         val json = JSONObject()
@@ -31,6 +32,7 @@ data class CallPayload(
         if (lat != null) json.put("lat", lat)
         if (lon != null) json.put("lon", lon)
         json.put("timestamp", timestamp)
+        json.put("sentAt", sentAt)
         return json.toString()
     }
 
@@ -56,6 +58,7 @@ data class CallPayload(
         fun fromJson(jsonStr: String): CallPayload? {
             return try {
                 val json = JSONObject(jsonStr)
+                val ts = json.optLong("timestamp", System.currentTimeMillis())
                 CallPayload(
                     status = json.optString("status", STATUS_ENDED),
                     number = if (json.has("number")) json.getString("number") else null,
@@ -68,7 +71,8 @@ data class CallPayload(
                     version = json.optInt("version", 1),
                     lat = if (json.has("lat") && !json.isNull("lat")) json.getDouble("lat") else null,
                     lon = if (json.has("lon") && !json.isNull("lon")) json.getDouble("lon") else null,
-                    timestamp = json.optLong("timestamp", System.currentTimeMillis())
+                    timestamp = ts,
+                    sentAt = json.optLong("sentAt", ts)
                 )
             } catch (e: Exception) {
                 null

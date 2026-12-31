@@ -176,9 +176,10 @@ object CryptoUtils {
             cipher.updateAAD(AAD)
             val plain = String(cipher.doFinal(data, IV_LEN, data.size - IV_LEN), Charsets.UTF_8)
 
-            // Authentic. Now check freshness / replay.
-            val ts = org.json.JSONObject(plain).optLong("timestamp", 0L)
-            if (Math.abs(System.currentTimeMillis() - ts) > MAX_AGE_MS) {
+            // Authentic. Now check freshness (prefer sentAt refreshed on retry, fallback to event timestamp) / replay.
+            val obj = org.json.JSONObject(plain)
+            val freshnessTs = if (obj.has("sentAt")) obj.optLong("sentAt", 0L) else obj.optLong("timestamp", 0L)
+            if (Math.abs(System.currentTimeMillis() - freshnessTs) > MAX_AGE_MS) {
                 Log.w(TAG, "Rejected stale message")
                 return null
             }

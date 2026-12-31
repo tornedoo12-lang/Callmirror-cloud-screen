@@ -208,4 +208,7 @@
     <string name="location_history_empty">لا توجد نقاط GPS مسجّلة بعد.</string>
     <string name="geofence_set_here">ضبط آخر موقع كـ Geofence (250 متر)</string>
     <string name="geofence_disabled">تعطيل النطاق الجغرافي</string>
+    <string name="btn_permissions_info">🔐 شرح الصلاحيات والخصوصية</string>
+    <string name="permissions_dialog_title">الصلاحيات والخصوصية</string>
+    <string name="permissions_dialog_body">تطبيق CallMirror بدون خادم خاص بنا وبدون إعلانات، ويشفّر كل شيء بين أجهزتك فقط (ML-KEM-768 + X25519 + AES-256-GCM).\n\n• الهاتف وسجل المكالمات: %1$s — رصد المكالمات الواردة وعرض الرقم على جهازك الآخر.\n• جهات الاتصال: %2$s — عرض اسم المتصل محليًا.\n• الكاميرا (QR): %3$s — فقط عند مسح رمز QR.\n• الموقع (GPS): %4$s — مقفول افتراضيًا ويُطلب عند التفعيل اليدوي فقط.\n• بوابة SMS: %5$s — مقفولة افتراضيًا وتُطلب عند التفعيل اليدوي فقط.\n• الإشعارات والظهور فوق التطبيقات: %6$s — عرض الإشعارات وشاشة الرنين على المستقبل.\n\nالحزمة: io.github.tornedoo12.callmirror</string>
 </resources>

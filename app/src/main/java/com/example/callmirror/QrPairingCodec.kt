@@ -13,17 +13,55 @@ import java.security.MessageDigest
 object QrPairingCodec {
     const val SCHEME = "callmirror"
     const val HOST = "pair"
-    const val DEFAULT_TTL_MS = 5 * 60 * 1000L
+    const val DEFAULT_TTL_MS = 10 * 60 * 1000L
+    const val DEFAULT_CLOCK_SKEW_MS = 0L
+
+    private val consumedNonces = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    @Volatile private var noncePersister: ((String) -> Unit)? = null
+    @Volatile private var nonceLoader: (() -> Set<String>)? = null
+
+    fun configureNoncePersistence(load: () -> Set<String>, save: (String) -> Unit) {
+        nonceLoader = load
+        noncePersister = save
+        runCatching { consumedNonces.addAll(load()) }
+    }
+
+    fun markConsumed(nonce: String?) {
+        if (!nonce.isNullOrBlank()) {
+            consumedNonces.add(nonce)
+            runCatching { noncePersister?.invoke(nonce) }
+        }
+    }
+
+    fun isConsumed(nonce: String?): Boolean {
+        if (nonce.isNullOrBlank()) return false
+        if (consumedNonces.contains(nonce)) return true
+        val persisted = runCatching { nonceLoader?.invoke()?.contains(nonce) == true }.getOrDefault(false)
+        if (persisted) consumedNonces.add(nonce)
+        return persisted
+    }
+
+    fun clearConsumedForTest() {
+        consumedNonces.clear()
+        nonceLoader = null
+        noncePersister = null
+    }
 
     data class PairingData(
         val code: String,
         val ip: String?,
         val port: Int,
-        val expiresAtMs: Long
+        val expiresAtMs: Long,
+        val nonce: String? = null
     ) {
-        fun shortConfirmCode(): String {
+        fun shortConfirmCode(peerKeyTag: String? = null): String {
+            val input = if (peerKeyTag.isNullOrBlank()) {
+                CryptoUtils.normalizeCode(code)
+            } else {
+                "${CryptoUtils.normalizeCode(code)}:${peerKeyTag.trim()}"
+            }
             val digest = MessageDigest.getInstance("SHA-256")
-                .digest(CryptoUtils.normalizeCode(code).toByteArray(Charsets.UTF_8))
+                .digest(input.toByteArray(Charsets.UTF_8))
             return digest.take(3).joinToString("") { "%02X".format(it) }
         }
     }
@@ -33,7 +71,8 @@ object QrPairingCodec {
         ip: String?,
         port: Int = 8080,
         nowMs: Long = System.currentTimeMillis(),
-        ttlMs: Long = DEFAULT_TTL_MS
+        ttlMs: Long = DEFAULT_TTL_MS,
+        nonce: String? = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
     ): String {
         require(CryptoUtils.isStrongCode(code)) { "Pairing code is not strong enough" }
         val exp = nowMs + ttlMs
@@ -45,10 +84,17 @@ object QrPairingCodec {
         if (!ip.isNullOrBlank()) {
             params.add("ip=${urlEnc(ip.trim())}")
         }
+        if (!nonce.isNullOrBlank()) {
+            params.add("n=${urlEnc(nonce.trim())}")
+        }
         return "$SCHEME://$HOST?${params.joinToString("&")}"
     }
 
-    fun decode(raw: String, nowMs: Long = System.currentTimeMillis()): PairingData? {
+    fun decode(
+        raw: String,
+        nowMs: Long = System.currentTimeMillis(),
+        clockSkewMs: Long = DEFAULT_CLOCK_SKEW_MS
+    ): PairingData? {
         return try {
             val uri = URI(raw.trim())
             if (uri.scheme != SCHEME || uri.host != HOST) return null
@@ -62,11 +108,13 @@ object QrPairingCodec {
             val code = map["code"]?.trim() ?: return null
             if (!CryptoUtils.isStrongCode(code)) return null
             val exp = map["exp"]?.toLongOrNull() ?: return null
-            if (nowMs > exp) return null
+            if (nowMs > exp + clockSkewMs) return null
+            val nonce = map["n"]?.trim()?.takeIf { it.isNotEmpty() }
+            if (isConsumed(nonce)) return null
             val port = map["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
             val ip = map["ip"]?.trim()?.takeIf { it.isNotEmpty() }
 
-            PairingData(code = code, ip = ip, port = port, expiresAtMs = exp)
+            PairingData(code = code, ip = ip, port = port, expiresAtMs = exp, nonce = nonce)
         } catch (_: Exception) {
             null
         }

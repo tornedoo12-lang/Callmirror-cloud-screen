@@ -1,6 +1,12 @@
 # Add project specific ProGuard / R8 rules here.
-# Keep JSON model fields and OkHttp annotations if minify is enabled later.
--keepattributes *Annotation*
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepclassmembers class com.example.callmirror.CallPayload { *; }
+-keepclassmembers class com.example.callmirror.LocationPoint { *; }
+-keep class org.bouncycastle.pqc.crypto.mlkem.** { *; }
+-keep class org.bouncycastle.crypto.** { *; }
+-dontwarn org.bouncycastle.**
+-keep class com.google.zxing.** { *; }
+-keep class com.journeyapps.barcodescanner.** { *; }
+-dontwarn com.google.zxing.**
 -dontwarn okhttp3.**
 -dontwarn okio.**

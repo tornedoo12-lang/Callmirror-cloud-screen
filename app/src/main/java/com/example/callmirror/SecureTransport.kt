@@ -27,8 +27,9 @@ object SecureTransport {
             Log.w(TAG, "Not sending: pairing code missing or too short")
             return false
         }
-        val isHandshake = payload.status == CallPayload.STATUS_PQ_HELLO || payload.status == CallPayload.STATUS_PQ_INIT
-        val encrypted = PqSessionManager.encryptEnvelope(payload.toJson(), code, forceLegacy = isHandshake) ?: return false
+        val freshPayload = payload.copy(sentAt = System.currentTimeMillis())
+        val isHandshake = freshPayload.status == CallPayload.STATUS_PQ_HELLO || freshPayload.status == CallPayload.STATUS_PQ_INIT
+        val encrypted = PqSessionManager.encryptEnvelope(freshPayload.toJson(), code, forceLegacy = isHandshake) ?: return false
         var socket: Socket? = null
         return try {
             socket = Socket()

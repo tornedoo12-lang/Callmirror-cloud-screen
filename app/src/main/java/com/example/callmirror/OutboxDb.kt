@@ -106,8 +106,8 @@ class OutboxDb private constructor(context: Context) :
         val result = mutableListOf<OutboxItem>()
         val cursor = readableDatabase.rawQuery(
             "SELECT id, payload, created_at, attempts, next_at, state, delivered_local, accepted_cloud, last_error " +
-                "FROM $TABLE WHERE state = ? AND next_at <= ? ORDER BY created_at ASC LIMIT ?",
-            arrayOf(STATE_PENDING, nowMs.toString(), limit.toString())
+                "FROM $TABLE WHERE state IN (?, ?) AND delivered_local = 0 AND next_at <= ? ORDER BY created_at ASC LIMIT ?",
+            arrayOf(STATE_PENDING, STATE_ACCEPTED_CLOUD, nowMs.toString(), limit.toString())
         )
         cursor.use {
             while (it.moveToNext()) {
@@ -134,8 +134,8 @@ class OutboxDb private constructor(context: Context) :
     @Synchronized
     fun nextScheduledDelayMs(nowMs: Long = System.currentTimeMillis()): Long? {
         readableDatabase.rawQuery(
-            "SELECT MIN(next_at) FROM $TABLE WHERE state = ?",
-            arrayOf(STATE_PENDING)
+            "SELECT MIN(next_at) FROM $TABLE WHERE state IN (?, ?) AND delivered_local = 0",
+            arrayOf(STATE_PENDING, STATE_ACCEPTED_CLOUD)
         ).use {
             if (!it.moveToFirst() || it.isNull(0)) return null
             val nextAt = it.getLong(0)
@@ -145,13 +145,23 @@ class OutboxDb private constructor(context: Context) :
 
     @Synchronized
     fun recordDeliveryResult(id: String, deliveredLocal: Boolean, acceptedCloud: Boolean, attemptsSoFar: Int) {
-        if (deliveredLocal || acceptedCloud) {
-            val state = if (deliveredLocal) STATE_DELIVERED_LOCAL else STATE_ACCEPTED_CLOUD
+        if (deliveredLocal) {
             val cv = ContentValues().apply {
-                put("state", state)
-                put("delivered_local", if (deliveredLocal) 1 else 0)
-                put("accepted_cloud", if (acceptedCloud) 1 else 0)
+                put("state", STATE_DELIVERED_LOCAL)
+                put("delivered_local", 1)
+                if (acceptedCloud) put("accepted_cloud", 1)
                 putNull("last_error")
+            }
+            writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
+        } else if (acceptedCloud) {
+            val nextAttempts = attemptsSoFar + 1
+            val now = System.currentTimeMillis()
+            val cv = ContentValues().apply {
+                put("accepted_cloud", 1)
+                put("attempts", nextAttempts)
+                put("state", if (nextAttempts >= MAX_ATTEMPTS) STATE_FAILED else STATE_ACCEPTED_CLOUD)
+                put("next_at", now + computeNextRetryDelayMs(nextAttempts))
+                put("last_error", "awaiting_local_ack")
             }
             writableDatabase.update(TABLE, cv, "id = ?", arrayOf(id))
         } else {

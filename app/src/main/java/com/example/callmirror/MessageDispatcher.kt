@@ -99,11 +99,14 @@ object MessageDispatcher {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = OneTimeWorkRequestBuilder<OutboxWorker>()
+        val builder = OneTimeWorkRequestBuilder<OutboxWorker>()
             .setConstraints(constraints)
-            .setInitialDelay(delayMs.coerceAtLeast(0L), TimeUnit.MILLISECONDS)
-            .build()
+        if (delayMs <= 0L) {
+            builder.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        } else {
+            builder.setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+        }
         WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, builder.build())
     }
 }

@@ -264,13 +264,13 @@ class ReceiverService : Service() {
             CallPayload.STATUS_NOTIFICATION -> {
                 Log.d(TAG, "Received mirrored app notification")
                 AppLogger.i(this, TAG, "Received NOTIFICATION from ${payload.appName ?: "app"}")
-                showMirroredNotification(payload.appName, payload.title, payload.text)
+                showMirroredNotification(payload.appName, payload.title, payload.text, payload.id)
             }
             CallPayload.STATUS_CHAT -> {
                 val body = payload.text ?: return
                 ChatDb.get(applicationContext).add(payload.id, ChatDb.DIR_IN, body, ts = payload.timestamp)
                 AppLogger.i(this, TAG, "Received CHAT (${payload.id})")
-                showMirroredNotification(getString(R.string.app_name), getString(R.string.chat_title), body)
+                showMirroredNotification(getString(R.string.app_name), getString(R.string.chat_title), body, payload.id)
             }
             CallPayload.STATUS_LOCATION -> {
                 val lat = payload.lat ?: return
@@ -281,14 +281,14 @@ class ReceiverService : Service() {
                 LocationHistoryDb(applicationContext).record(lat, lon, label, payload.timestamp)
                 checkGeofenceAndNotify(lat, lon)
                 AppLogger.i(this, TAG, "Received LOCATION (${payload.id})")
-                showMirroredNotification(getString(R.string.app_name), label, "%.5f, %.5f".format(java.util.Locale.US, lat, lon))
+                showMirroredNotification(getString(R.string.app_name), label, "%.5f, %.5f".format(java.util.Locale.US, lat, lon), payload.id)
             }
             CallPayload.STATUS_SMS_INCOMING -> {
                 val from = payload.number ?: "SMS"
                 val body = payload.text ?: return
                 saveToArchive(ArchiveDb.TYPE_NOTIFICATION, "SMS", from, body, from)
                 AppLogger.i(this, TAG, "Received SMS_INCOMING (${payload.id})")
-                showMirroredNotification("SMS", from, body)
+                showMirroredNotification("SMS", from, body, payload.id)
             }
             CallPayload.STATUS_PQ_HELLO -> {
                 val code = prefs.getString("receiver_cloud_code", "")?.takeIf { it.isNotBlank() }
@@ -345,10 +345,11 @@ class ReceiverService : Service() {
     private var autoGpsJob: kotlinx.coroutines.Job? = null
 
     private fun startOrStopAutoGpsLoop() {
+        PqSessionManager.init(applicationContext)
         autoGpsJob?.cancel()
-        if (!prefs.getBoolean("auto_gps_enabled", true)) return
+        if (!prefs.getBoolean("auto_gps_enabled", false)) return
         autoGpsJob = scope.launch {
-            while (isRunning && prefs.getBoolean("auto_gps_enabled", true)) {
+            while (isRunning && prefs.getBoolean("auto_gps_enabled", false)) {
                 sendCurrentLocationNow("Auto GPS")
                 delay(5 * 60 * 1000L)
             }
@@ -378,7 +379,7 @@ class ReceiverService : Service() {
         }
     }
 
-    private fun showMirroredNotification(appName: String?, title: String?, text: String?) {
+    private fun showMirroredNotification(appName: String?, title: String?, text: String?, eventId: String? = null) {
         val prefs = getSharedPreferences("call_mirror_prefs", Context.MODE_PRIVATE)
         val shouldReceiveNotifications = prefs.getBoolean("mirror_notifications", true)
         if (!shouldReceiveNotifications) return
@@ -411,7 +412,12 @@ class ReceiverService : Service() {
             .setAutoCancel(true)
             .build()
 
-        nm?.notify(System.currentTimeMillis().toInt(), notification)
+        val stableId = if (!eventId.isNullOrBlank()) {
+            20000 + (eventId.hashCode() and 0x3fffffff)
+        } else {
+            System.currentTimeMillis().toInt()
+        }
+        nm?.notify(stableId, notification)
     }
 
     @Synchronized

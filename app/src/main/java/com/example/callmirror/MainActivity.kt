@@ -278,7 +278,20 @@ class MainActivity : AppCompatActivity() {
             showThemePickerDialog()
         }
 
-        PqSessionManager.restoreSessionIfNeeded(this)
+        binding.btnPermissionsInfo.setOnClickListener {
+            showPermissionsInfoDialog()
+        }
+
+        PqSessionManager.init(applicationContext)
+        QrPairingCodec.configureNoncePersistence(
+            load = { prefs.getStringSet("qr_consumed_nonces", emptySet())?.toSet() ?: emptySet() },
+            save = { nonce ->
+                val updated = (prefs.getStringSet("qr_consumed_nonces", emptySet()) ?: emptySet()).toMutableSet()
+                updated.add(nonce)
+                val trimmed = if (updated.size > 100) updated.toList().takeLast(100).toSet() else updated
+                prefs.edit().putStringSet("qr_consumed_nonces", trimmed).apply()
+            }
+        )
 
         binding.btnStartPqHandshake.setOnClickListener {
             if (!requireStrongCode()) return@setOnClickListener
@@ -294,8 +307,7 @@ class MainActivity : AppCompatActivity() {
             if (isChecked) {
                 val missing = arrayOf(
                     Manifest.permission.SEND_SMS,
-                    Manifest.permission.RECEIVE_SMS,
-                    Manifest.permission.READ_SMS
+                    Manifest.permission.RECEIVE_SMS
                 ).filter {
                     ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
                 }
@@ -377,7 +389,7 @@ class MainActivity : AppCompatActivity() {
         binding.layoutCloudTransmitCodeBox.visibility = View.VISIBLE
 
         binding.switchArchive.isChecked = prefs.getBoolean("enable_archive", true)
-        binding.switchAutoGps.isChecked = prefs.getBoolean("auto_gps_enabled", true)
+        binding.switchAutoGps.isChecked = prefs.getBoolean("auto_gps_enabled", false)
         binding.switchSound.isChecked = prefs.getBoolean(PREFS_KEY_SOUND, true)
         binding.switchVibration.isChecked = prefs.getBoolean(PREFS_KEY_VIBRATION, true)
         binding.switchMirrorNotifications.isChecked = prefs.getBoolean(PREFS_KEY_MIRROR_NOTIFICATIONS, true)
@@ -728,9 +740,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val confirmCode = parsed.shortConfirmCode(PqSessionManager.localPublicKeyTag(this))
         AlertDialog.Builder(this)
             .setTitle(R.string.qr_confirm_title)
-            .setMessage(getString(R.string.qr_confirm_message, parsed.shortConfirmCode()))
+            .setMessage(getString(R.string.qr_confirm_message, confirmCode))
             .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
                 binding.etPairingCode.setText(parsed.code)
                 binding.etReceiverCloudCode.setText(parsed.code)
@@ -743,6 +756,7 @@ class MainActivity : AppCompatActivity() {
                     .putString("receiver_cloud_code", parsed.code)
                     .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
                     .apply()
+                QrPairingCodec.markConsumed(parsed.nonce)
                 AppLogger.i(this, "QR", "Pairing completed via QR")
                 Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
             }
@@ -935,6 +949,35 @@ class MainActivity : AppCompatActivity() {
                 recreate()
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
+            .show()
+    }
+
+    private fun showPermissionsInfoDialog() {
+        fun mark(granted: Boolean) = if (granted) "✓" else "✗"
+        val phoneOk = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
+        val contactsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val cameraOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val locOk = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val smsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        val overlayOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) Settings.canDrawOverlays(this) else true
+        val notifOk = isNotificationServiceEnabled()
+
+        val body = getString(
+            R.string.permissions_dialog_body,
+            mark(phoneOk),
+            mark(contactsOk),
+            mark(cameraOk),
+            mark(locOk),
+            mark(smsOk),
+            mark(notifOk && overlayOk)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.permissions_dialog_title)
+            .setMessage(body)
+            .setPositiveButton(android.R.string.ok, null)
             .show()
     }
 

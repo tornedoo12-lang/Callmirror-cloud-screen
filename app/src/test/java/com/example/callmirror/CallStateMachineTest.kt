@@ -51,4 +51,11 @@ class CallStateMachineTest {
         val second = sm.onStateChanged("RINGING")!!
         assertNotEquals(first.callId, second.callId)
     }
+
+    @Test
+    fun outgoingCall_doesNotEmitAnsweredOrEnded() {
+        val sm = newMachine()
+        org.junit.Assert.assertNull(sm.onStateChanged("OFFHOOK"))
+        org.junit.Assert.assertNull(sm.onStateChanged("IDLE"))
+    }
 }
