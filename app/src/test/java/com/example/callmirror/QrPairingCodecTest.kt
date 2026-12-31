@@ -170,4 +170,106 @@ class QrPairingCodecTest {
         assertEquals(1, savedCount)
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun markConsumed_persisterExceptionDoesNotMarkConsumedAndAllowsRetryAfterRestart() {
+        QrPairingCodec.clearConsumedForTest()
+        val backingStore = mutableSetOf<String>()
+        var failSave = true
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { nonce ->
+                if (failSave) throw IllegalStateException("Disk full")
+                backingStore.add(nonce)
+            }
+        )
+
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "persistFail1",
+            keyTag = "1234ABCD"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 100L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+
+        // Persister throws -> exception must propagate and nonce MUST NOT be marked consumed
+        var threw = false
+        try {
+            QrPairingCodec.verifyAndConsume(parsed, expected) { /* accepted */ }
+        } catch (_: IllegalStateException) {
+            threw = true
+        }
+        org.junit.Assert.assertTrue(threw)
+        org.junit.Assert.assertFalse(QrPairingCodec.isConsumed("persistFail1"))
+        org.junit.Assert.assertFalse(backingStore.contains("persistFail1"))
+
+        // Simulate restart with healthy persister -> nonce is still unconsumed, retry succeeds once
+        QrPairingCodec.clearConsumedForTest()
+        failSave = false
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { nonce -> backingStore.add(nonce) }
+        )
+        var accepted = 0
+        org.junit.Assert.assertTrue(QrPairingCodec.verifyAndConsume(parsed, expected) { accepted++ })
+        assertEquals(1, accepted)
+        org.junit.Assert.assertTrue(backingStore.contains("persistFail1"))
+
+        // Simulate another restart -> replay MUST be rejected from durable store
+        QrPairingCodec.clearConsumedForTest()
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { nonce -> backingStore.add(nonce) }
+        )
+        org.junit.Assert.assertFalse(QrPairingCodec.verifyAndConsume(parsed, expected) { accepted++ })
+        assertEquals(1, accepted)
+        QrPairingCodec.clearConsumedForTest()
+    }
+
+    @Test
+    fun verifyAndConsume_twoConcurrentAttemptsOnlyOneSucceeds() {
+        QrPairingCodec.clearConsumedForTest()
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "raceNonce1",
+            keyTag = "FEEDFACE"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 100L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+
+        val startLatch = java.util.concurrent.CountDownLatch(1)
+        val doneLatch = java.util.concurrent.CountDownLatch(2)
+        val successes = java.util.concurrent.atomic.AtomicInteger(0)
+        val acceptCalls = java.util.concurrent.atomic.AtomicInteger(0)
+
+        val worker = Runnable {
+            startLatch.await()
+            val ok = QrPairingCodec.verifyAndConsume(parsed, expected) {
+                Thread.sleep(50)
+                acceptCalls.incrementAndGet()
+            }
+            if (ok) successes.incrementAndGet()
+            doneLatch.countDown()
+        }
+
+        val t1 = Thread(worker)
+        val t2 = Thread(worker)
+        t1.start()
+        t2.start()
+        startLatch.countDown()
+        doneLatch.await()
+
+        assertEquals(1, successes.get())
+        assertEquals(1, acceptCalls.get())
+        org.junit.Assert.assertTrue(QrPairingCodec.isConsumed("raceNonce1"))
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

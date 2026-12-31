@@ -752,24 +752,30 @@ class MainActivity : AppCompatActivity() {
             .setView(input)
             .setPositiveButton(R.string.qr_confirm_accept) { _, _ ->
                 val entered = input.text?.toString().orEmpty()
-                val accepted = QrPairingCodec.verifyAndConsume(parsed, entered) {
-                    binding.etPairingCode.setText(parsed.code)
-                    binding.etReceiverCloudCode.setText(parsed.code)
-                    binding.etPort.setText(parsed.port.toString())
-                    if (!parsed.ip.isNullOrBlank()) {
-                        binding.etIpAddress1.setText(parsed.ip)
+                try {
+                    val accepted = QrPairingCodec.verifyAndConsume(parsed, entered) {
+                        binding.etPairingCode.setText(parsed.code)
+                        binding.etReceiverCloudCode.setText(parsed.code)
+                        binding.etPort.setText(parsed.port.toString())
+                        if (!parsed.ip.isNullOrBlank()) {
+                            binding.etIpAddress1.setText(parsed.ip)
+                        }
+                        SecurePrefs.setPairingCode(this, parsed.code)
+                        prefs.edit()
+                            .putString("receiver_cloud_code", parsed.code)
+                            .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
+                            .apply()
                     }
-                    SecurePrefs.setPairingCode(this, parsed.code)
-                    prefs.edit()
-                        .putString("receiver_cloud_code", parsed.code)
-                        .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
-                        .apply()
-                    AppLogger.i(this, "QR", "Pairing completed via verified QR")
-                    Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
-                }
-                if (!accepted) {
-                    AppLogger.w(this, "QR", "Rejected QR pairing: confirm code mismatch or replayed nonce")
-                    Toast.makeText(this, getString(R.string.qr_confirm_mismatch), Toast.LENGTH_LONG).show()
+                    if (accepted) {
+                        AppLogger.i(this, "QR", "Pairing completed via verified QR")
+                        Toast.makeText(this, getString(R.string.qr_paired_success), Toast.LENGTH_LONG).show()
+                    } else {
+                        AppLogger.w(this, "QR", "Rejected QR pairing: confirm code mismatch or replayed nonce")
+                        Toast.makeText(this, getString(R.string.qr_confirm_mismatch), Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    AppLogger.e(this, "QR", "Failed to save or persist QR pairing: ${e.message}")
+                    Toast.makeText(this, getString(R.string.qr_invalid_or_expired), Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
