@@ -51,6 +51,7 @@
     <string name="qr_confirm_mismatch">رمز التأكيد غير مطابق — تم رفض الاقتران.</string>
     <string name="qr_paired_success">تم الاقتران بنجاح! تم حفظ الكود مشفرًا.</string>
     <string name="qr_invalid_or_expired">الباركود غير صالح أو منتهي الصلاحية. اعرض باركود جديدًا على هاتف الإرسال.</string>
+    <string name="qr_save_failed">فشل حفظ بيانات الاقتران بشكل آمن. يرجى المحاولة مرة أخرى.</string>
     <string name="qr_generate_error">تعذر إنشاء صورة الباركود</string>
     <string name="camera_permission_needed">إذن الكاميرا مطلوب لمسح باركود الاقتران</string>
 

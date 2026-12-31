@@ -51,6 +51,7 @@
     <string name="qr_confirm_mismatch">Confirmation code does not match — pairing rejected.</string>
     <string name="qr_paired_success">Paired successfully! Code saved securely.</string>
     <string name="qr_invalid_or_expired">Invalid or expired QR code. Generate a fresh QR on the Transmitter.</string>
+    <string name="qr_save_failed">Failed to save pairing securely. Please try again.</string>
     <string name="qr_generate_error">Failed to generate QR image</string>
     <string name="camera_permission_needed">Camera permission is needed to scan the QR code</string>
 

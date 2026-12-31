@@ -1,6 +1,7 @@
 package com.example.callmirror
 
 import android.app.Application
+import java.io.IOException
 
 /**
  * Ensures critical runtime singletons (PQ session restore, QR nonce disk persistence)
@@ -18,7 +19,10 @@ class CallMirrorApp : Application() {
                 val updated = (prefs.getStringSet("qr_consumed_nonces", emptySet()) ?: emptySet()).toMutableSet()
                 updated.add(nonce)
                 val trimmed = if (updated.size > 100) updated.toList().takeLast(100).toSet() else updated
-                prefs.edit().putStringSet("qr_consumed_nonces", trimmed).apply()
+                val committed = prefs.edit().putStringSet("qr_consumed_nonces", trimmed).commit()
+                if (!committed) {
+                    throw IOException("Failed to commit consumed QR nonce to disk")
+                }
             }
         )
     }

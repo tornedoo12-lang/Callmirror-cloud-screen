@@ -272,4 +272,79 @@ class QrPairingCodecTest {
         org.junit.Assert.assertTrue(QrPairingCodec.isConsumed("raceNonce1"))
         QrPairingCodec.clearConsumedForTest()
     }
+
+    @Test
+    fun commitNonce_falseThrowsIOExceptionAndDoesNotConsume() {
+        QrPairingCodec.clearConsumedForTest()
+        val backingStore = mutableSetOf<String>()
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { nonce ->
+                val committed = false
+                if (!committed) throw java.io.IOException("Failed to commit consumed QR nonce to disk")
+                backingStore.add(nonce)
+            }
+        )
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "commitFail1",
+            keyTag = "0A0B0C0D"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 100L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+
+        var caughtIo = false
+        try {
+            QrPairingCodec.verifyAndConsume(parsed, expected) { /* saved */ }
+        } catch (_: java.io.IOException) {
+            caughtIo = true
+        }
+        org.junit.Assert.assertTrue(caughtIo)
+        org.junit.Assert.assertFalse(QrPairingCodec.isConsumed("commitFail1"))
+        org.junit.Assert.assertFalse(backingStore.contains("commitFail1"))
+        QrPairingCodec.clearConsumedForTest()
+    }
+
+    @Test
+    fun setPairingCodeFailure_preventsNonceConsumptionAndSuccessPath() {
+        QrPairingCodec.clearConsumedForTest()
+        val backingStore = mutableSetOf<String>()
+        QrPairingCodec.configureNoncePersistence(
+            load = { backingStore.toSet() },
+            save = { nonce -> backingStore.add(nonce) }
+        )
+        val now = 1_700_000_000_000L
+        val uri = QrPairingCodec.encode(
+            code = code,
+            ip = "192.168.1.10",
+            port = 8080,
+            nowMs = now,
+            nonce = "pairSaveFail1",
+            keyTag = "11223344"
+        )
+        val parsed = QrPairingCodec.decode(uri, nowMs = now + 100L)!!
+        val expected = parsed.shortConfirmCode(parsed.keyTag)
+
+        var successReported = false
+        var caughtIo = false
+        try {
+            val accepted = QrPairingCodec.verifyAndConsume(parsed, expected) {
+                val setPairingCodeOk = false
+                if (!setPairingCodeOk) throw java.io.IOException("Failed to save pairing code securely")
+            }
+            if (accepted) successReported = true
+        } catch (_: java.io.IOException) {
+            caughtIo = true
+        }
+
+        org.junit.Assert.assertTrue(caughtIo)
+        org.junit.Assert.assertFalse(successReported)
+        org.junit.Assert.assertFalse(QrPairingCodec.isConsumed("pairSaveFail1"))
+        org.junit.Assert.assertFalse(backingStore.contains("pairSaveFail1"))
+        QrPairingCodec.clearConsumedForTest()
+    }
 }

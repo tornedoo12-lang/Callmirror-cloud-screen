@@ -31,6 +31,7 @@ object QrPairingCodec {
 
     /**
      * Persists [nonce] durably BEFORE recording it in memory.
+     * Synchronous disk commit() under [pairingLock] is intentional because QR pairing is rare.
      * Any exception thrown by the configured [noncePersister] propagates to the caller so
      * callers can fail/retry pairing instead of silently allowing replay after restart.
      */

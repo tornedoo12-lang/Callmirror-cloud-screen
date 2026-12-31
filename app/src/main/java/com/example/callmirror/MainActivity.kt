@@ -30,6 +30,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
 
@@ -289,7 +290,10 @@ class MainActivity : AppCompatActivity() {
                 val updated = (prefs.getStringSet("qr_consumed_nonces", emptySet()) ?: emptySet()).toMutableSet()
                 updated.add(nonce)
                 val trimmed = if (updated.size > 100) updated.toList().takeLast(100).toSet() else updated
-                prefs.edit().putStringSet("qr_consumed_nonces", trimmed).apply()
+                val committed = prefs.edit().putStringSet("qr_consumed_nonces", trimmed).commit()
+                if (!committed) {
+                    throw IOException("Failed to commit consumed QR nonce to disk")
+                }
             }
         )
 
@@ -754,17 +758,23 @@ class MainActivity : AppCompatActivity() {
                 val entered = input.text?.toString().orEmpty()
                 try {
                     val accepted = QrPairingCodec.verifyAndConsume(parsed, entered) {
+                        val savedCode = SecurePrefs.setPairingCode(this, parsed.code)
+                        if (!savedCode) {
+                            throw IOException("Failed to encrypt/commit pairing code")
+                        }
+                        val savedPrefs = prefs.edit()
+                            .putString("receiver_cloud_code", parsed.code)
+                            .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
+                            .commit()
+                        if (!savedPrefs) {
+                            throw IOException("Failed to commit pairing metadata")
+                        }
                         binding.etPairingCode.setText(parsed.code)
                         binding.etReceiverCloudCode.setText(parsed.code)
                         binding.etPort.setText(parsed.port.toString())
                         if (!parsed.ip.isNullOrBlank()) {
                             binding.etIpAddress1.setText(parsed.ip)
                         }
-                        SecurePrefs.setPairingCode(this, parsed.code)
-                        prefs.edit()
-                            .putString("receiver_cloud_code", parsed.code)
-                            .putInt(PREFS_KEY_LISTEN_PORT, parsed.port)
-                            .apply()
                     }
                     if (accepted) {
                         AppLogger.i(this, "QR", "Pairing completed via verified QR")
@@ -775,7 +785,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 } catch (e: Exception) {
                     AppLogger.e(this, "QR", "Failed to save or persist QR pairing: ${e.message}")
-                    Toast.makeText(this, getString(R.string.qr_invalid_or_expired), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.qr_save_failed), Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton(R.string.qr_confirm_cancel, null)
